@@ -22,7 +22,7 @@ test('the checkbox tick is centred by the box itself and out-ranks the old gener
   assert.ok(rule, 'the doubled class beats `input[type=checkbox]:checked:after`');
   assert.match(rule[1], /inset:0;margin:auto;/);
   assert.doesNotMatch(rule[1], /inset-inline-start|inset-block-start/, 'no hand-placed offsets');
-  assert.match(pub('app.css'), /input\[type=checkbox\]:checked:after/, 'the old rule still exists: this test would have to change with it');
+  assert.match(pub('app.css'), /input\[type=checkbox\]:not\(\.hd-switch\):not\(\.hd-check\):checked:after/, 'the old generic tick rule never reaches design-system parts');
 });
 
 test('"At the same time" reads as a sentence in every language: label before the number, unit after it', () => {
