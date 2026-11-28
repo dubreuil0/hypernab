@@ -52,6 +52,22 @@ export class HistoryStore {
       return { directory: row.directory, file: row.file };
     } finally { this.release(); }
   }
+  // Every folder a finished download was saved in (used by the "leftover parts" scan).
+  directories() {
+    try { return this.open().prepare('SELECT DISTINCT directory FROM history').all().map(row => row.directory); } finally { this.release(); }
+  }
+  // Which of these job ids (lower case) are in the finished history.
+  finishedIds(ids) {
+    const found = new Set();
+    try {
+      const db = this.open();
+      for (let at = 0; at < ids.length; at += 400) {
+        const chunk = ids.slice(at, at + 400);
+        for (const row of db.prepare(`SELECT jobId FROM history WHERE lower(jobId) IN (${chunk.map(() => '?').join(',')})`).all(...chunk)) found.add(String(row.jobId).toLowerCase());
+      }
+    } finally { this.release(); }
+    return found;
+  }
   async page({ search = '', cursor = null } = {}) {
     if (typeof search !== 'string' || search.length > 200 || (cursor !== null && (!/^\d{1,16}$/.test(String(cursor)) || !Number.isSafeInteger(Number(cursor)) || Number(cursor) < 1))) throw new Error(m('e.invalid-history-search'));
     if (this.workers.size >= 2) throw new Error(m('e.the-history-is-being-read-wait'));

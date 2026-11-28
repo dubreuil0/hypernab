@@ -158,7 +158,7 @@ test('kaynak validator değişirse eski dosya korunur ve eski bloklarla karışt
   await assert.rejects(downloadParallel({ url: 'https://example.com/a', destination, sourceKey: 'key', blockSize: 2000, request: source(data), verify: async () => { throw new Error('stop'); } }));
   const result = await downloadParallel({ url: 'https://example.com/a', destination, sourceKey: 'key', blockSize: 2000, request: source(altered, { etag: '"new-file"' }) });
   assert.equal(result.resumedBytes, 0);
-  assert.ok(fs.readdirSync(path.dirname(destination)).some(n => n.includes('.previous-')));
+  assert.ok(fs.readdirSync(path.join(path.dirname(destination), '.hypernab-work')).some(n => n.includes('.previous-')));
   assert.deepEqual(fs.readFileSync(destination), altered);
 });
 
@@ -206,7 +206,7 @@ test('aynı içerik, başka ETag: devam eder; yalnız küçük örnekler yeniden
   assert.ok(requests.filter(r => r.end > r.start).length >= 24, 'en az 24 örnek');
   assert.ok(requests.every(r => r.end - r.start + 1 <= 1024), 'blok indirilmedi');
   assert.ok(requests.filter(r => r.end > r.start).every(r => !r.headers['If-Range']), 'örnekler If-Range göndermez');
-  assert.ok(!fs.readdirSync(path.dirname(destination)).some(n => n.includes('.previous-')));
+  assert.ok(!fs.existsSync(path.join(path.dirname(destination), '.hypernab-work')) && !fs.readdirSync(path.dirname(destination)).some(n => n.includes('.previous-')));
   assert.deepEqual(fs.readFileSync(destination), big);
 });
 test('aynı boyut, farklı içerik, başka ETag: devam edilmez, eski dosya kenara alınır, baştan iner', async t => {
@@ -214,9 +214,10 @@ test('aynı boyut, farklı içerik, başka ETag: devam edilmez, eski dosya kenar
   await assert.rejects(downloadParallel({ url: 'https://example.com/a', destination, sourceKey: 'key', blockSize: 10000, request: source(big, { etag: '"a"' }), verify: async () => { throw new Error('stop'); } }), /stop/);
   const result = await downloadParallel({ url: 'https://example.com/a', destination, sourceKey: 'key', blockSize: 10000, request: source(other, { etag: '"b"' }) });
   assert.equal(result.resumedBytes, 0);
-  const previous = fs.readdirSync(path.dirname(destination)).filter(n => n.includes('.parallel.part.previous-'));
+  const work = path.join(path.dirname(destination), '.hypernab-work'); // the old half file is set aside in the hidden work folder, byte for byte
+  const previous = fs.readdirSync(work).filter(n => n.includes('.parallel.part.previous-'));
   assert.equal(previous.length, 1);
-  assert.deepEqual(fs.readFileSync(path.join(path.dirname(destination), previous[0])), big);
+  assert.deepEqual(fs.readFileSync(path.join(work, previous[0])), big);
   assert.deepEqual(fs.readFileSync(destination), other);
 });
 test('örneklenen bir bloğun tek baytı bile farklıysa (başka ETag) devam edilmez', async t => {

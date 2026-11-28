@@ -107,7 +107,7 @@ test('kısmi dosyanın ortası bozulursa yerel blok hash’i eski veriyi koruyar
   const fd = fs.openSync(file + '.parallel.part', 'r+'); fs.writeSync(fd, Buffer.from([255]), 0, 1, 30000); fs.closeSync(fd);
   const result = await downloadParallel({ url: 'https://example.com/a', destination: file, sourceKey: 'key', blockSize: 65536, request });
   assert.equal(result.resumedBytes, 0); assert.match(result.resumeReason, /özet/);
-  assert.ok(fs.readdirSync(path.dirname(file)).some(n => n.includes('.previous-'))); assert.deepEqual(fs.readFileSync(file), bytes);
+  assert.ok(fs.readdirSync(path.join(path.dirname(file), '.hypernab-work')).some(n => n.includes('.previous-'))); assert.ok(!fs.readdirSync(path.dirname(file)).some(n => n.includes('.previous-'))); assert.deepEqual(fs.readFileSync(file), bytes);
 });
 test('sunucu aynı ETag ile değişmiş veri sunarsa devam sınırı bunu yakalar', async t => {
   const file = destination(t);
@@ -120,7 +120,7 @@ test('eski v1 checkpoint tahminle kullanılmaz ve silinmez', async t => {
   const file = destination(t); fs.writeFileSync(file + '.parallel.part', bytes);
   fs.writeFileSync(file + '.ranges.json', JSON.stringify({ identity: { version: 1 }, completed: [0] }));
   const result = await downloadParallel({ url: 'https://example.com/a', destination: file, sourceKey: 'key', request: source() });
-  assert.equal(result.resumedBytes, 0); assert.ok(fs.readdirSync(path.dirname(file)).filter(n => n.includes('.previous-')).length === 2);
+  assert.equal(result.resumedBytes, 0); assert.ok(fs.readdirSync(path.join(path.dirname(file), '.hypernab-work')).filter(n => n.includes('.previous-')).length === 2);
 });
 test('doğrulanamayan zayıf ETag devam validator’ı sayılmaz', async () => {
   const probe = await probeRange({ url: 'https://example.com/a', request: source(bytes, { etag: 'W/"weak"' }) });

@@ -116,6 +116,7 @@ globalThis.HypernabText.addLanguage("es", {
   "app.reset.title": "¿Restablecer \"{section}\" a los valores predeterminados?",
   "app.reset.text": "Los ajustes de esta sección vuelven a sus valores predeterminados. Tus descargas, historial y archivos no se tocan.",
   "app.reset.done": "Valores predeterminados restaurados.",
+  "app.cleanup.done": "Se eliminaron partes innecesarias de una versión anterior; se liberaron {size}.",
   "app.dl": "Descarga",
   "app.speedConn": "Velocidad y conexiones",
   "app.desktop": "Escritorio",

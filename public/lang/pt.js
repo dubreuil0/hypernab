@@ -116,6 +116,7 @@ globalThis.HypernabText.addLanguage("pt", {
   "app.reset.title": "Restaurar os padrões de \"{section}\"?",
   "app.reset.text": "As configurações desta seção voltam aos valores padrão. Seus downloads, histórico e arquivos não são afetados.",
   "app.reset.done": "Padrões restaurados.",
+  "app.cleanup.done": "Partes desnecessárias deixadas por uma versão anterior foram removidas; {size} liberados.",
   "app.dl": "Download",
   "app.speedConn": "Velocidade e conexões",
   "app.desktop": "Área de trabalho",

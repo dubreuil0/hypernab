@@ -1,8 +1,9 @@
 import { m } from './messages.js';
+import { setAside } from './leftovers.js';
 import fs from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { requestRemote } from './network.js';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { AdaptiveWindow } from './connection-budget.js';
 import { RemoteResponseError } from './recovery.js';
 
@@ -202,9 +203,9 @@ export async function downloadParallel({ url, headers = {}, destination, sourceK
       resumeReason = m('e.message-the-earlier-data-was-kept', { message: error.message });
     }
     if (!resume) {
-      const suffix = `.previous-${randomUUID()}`;
-      if (fs.existsSync(partial)) fs.renameSync(partial, partial + suffix);
-      if (fs.existsSync(checkpoint)) fs.renameSync(checkpoint, checkpoint + suffix);
+      // The untrusted half file is set aside (hidden work folder of the same download folder; removed by the program, see leftovers.js).
+      if (fs.existsSync(partial)) setAside(partial);
+      if (fs.existsSync(checkpoint)) setAside(checkpoint);
     }
   }
   const file = await fs.promises.open(partial, resume ? 'r+' : 'wx');

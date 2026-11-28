@@ -180,7 +180,7 @@ test('tümünü seç görünür listeyle sınırlıdır ve karma checkbox durumu
   assert.equal(state.all, true); assert.equal(state.resume, 1); assert.equal(state.cancel, 2);
 });
 
-test('doğrudan dosya devamında sayaç çift sayılmaz ve önceki parça silinmez', async t => {
+test('doğrudan dosya devamında sayaç çift sayılmaz; önceki parça iş doğrulanıp bitince programca silinir', async t => {
   let attempt = 0;
   const queue = fixture(t, { remoteOpener: async (_url, signal) => {
     attempt++;
@@ -194,8 +194,8 @@ test('doğrudan dosya devamında sayaç çift sayılmaz ve önceki parça silinm
   await writtenPartial(queue, 5);
   queue.pause(id); await settled(queue); queue.resume(id); await settled(queue);
   assert.equal(queue.jobs[0].status, 'completed'); assert.equal(queue.jobs[0].received, 9);
-  const previous = fs.readdirSync(queue.directory).find(name => name.includes('.part.previous-'));
-  assert.equal(fs.readFileSync(path.join(queue.directory, previous), 'utf8'), 'first');
+  // The first half was set aside while the job ran again; once the job completed and verified, the program removed it (nothing is left over).
+  assert.ok(!fs.existsSync(path.join(queue.directory, '.hypernab-work')) && !fs.readdirSync(queue.directory).some(name => name.includes('.previous-')));
   assert.equal(fs.readFileSync(path.join(queue.directory, queue.jobs[0].file), 'utf8'), 'firstlast');
   assert.match(queue.jobs[0].notice, /baştan/);
 });

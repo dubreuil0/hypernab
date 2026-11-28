@@ -127,6 +127,10 @@ const server = http.createServer(async (req, res) => {
       if (extension) return json(res, 403, { error: m('e.the-history-is-only-available-in') });
       return json(res, 200, await queue.historyPage({ search: url.searchParams.get('search') || '', cursor: url.searchParams.get('cursor') }));
     }
+    if (url.pathname === '/api/cleanup-notice/ack' && req.method === 'POST') { // the window shows "unneeded parts were removed" once, then confirms
+      if (extension) return json(res, 403, { error: m('e.local-interface-only') });
+      return json(res, 200, queue.ackCleanupNotice(await body(req)));
+    }
     const historyLocation = /^\/api\/history\/([a-f0-9-]{36})\/location$/i.exec(url.pathname);
     if (req.method === 'GET' && historyLocation) {
       if (extension) return json(res, 403, { error: m('e.the-history-is-only-available-in') });
@@ -193,6 +197,7 @@ server.headersTimeout = 10000;
 server.on('error', error => { console.error(error.code === 'EADDRINUSE' ? m('e.port-port-is-in-use-the', { port, origin }) : error.message); process.exitCode = 1; });
 server.listen(port, '127.0.0.1', () => {
   console.log(m('e.hypernab-is-ready-origin-press-ctrl', { origin, directory: queue.directory }));
+  setTimeout(() => void queue.sweepLeftovers(), 4000).unref(); // unneeded set-aside parts of finished downloads (leftovers.js); a quiet notice tells the window what was freed
   if (process.argv.includes('--open')) spawn('cmd.exe', ['/c', 'start', '', origin], { windowsHide: true, stdio: 'ignore' });
 });
 function shutdown() { clearInterval(automationTimer); queue.stop(); server.close(); setTimeout(() => process.exit(0), 1500).unref(); }

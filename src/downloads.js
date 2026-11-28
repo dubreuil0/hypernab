@@ -10,6 +10,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { parseRemoteUrl, resolveRemote, safeTitle } from './security.js';
 import { finishedName, knownYear, layoutDirectory } from './file-layout.js';
 import { HistoryStore } from './history.js';
+import { Leftovers, removeSetAside, setAside } from './leftovers.js';
 import { isFormatId, buildQualityOptions, preferredOptionId } from './quality.js';
 import { sniffPage } from './sniffer.js';
 import os from 'node:os';
@@ -287,6 +288,32 @@ export class DownloadQueue {
     this.history.record(jobs.filter(job => job.status === 'completed').map(job => ({ ...job, directory: this.dirOf(job) })));
   }
 
+  // Set-aside parts (untrusted half files, see leftovers.js) are removed by the program: with their job (completed + verified, cancelled,
+  // removed unfinished) and by a sweep at every engine start. What a sweep frees is announced once in the window (`queueInfo().cleanup`).
+  leftoverFinder() {
+    return this.leftovers ||= new Leftovers(() => {
+      this.archiveCompleted(); // completed queue jobs reach the history first
+      let known = [];
+      try { known = this.history.directories(); } catch { /* an unreadable history means fewer folders, never more deletions */ }
+      // An unreadable history throws out of finished(): without it nothing may be judged, so nothing is deleted.
+      return { directories: [this.settings.downloadDirectory, this.directory, ...this.jobs.map(job => this.dirOf(job)), ...known], jobs: this.jobs, finished: ids => this.history.finishedIds(ids) };
+    });
+  }
+  sweepLeftovers() {
+    return this.sweeping ||= (async () => {
+      try {
+        const result = await this.leftoverFinder().sweep();
+        // One-time migration message: only for what an earlier version left next to the downloads. Every routine deletion is silent.
+        if (result.oldBytes > 0) this.cleanupNotice = { id: randomUUID(), bytes: (this.cleanupNotice?.bytes || 0) + result.oldBytes };
+        return result;
+      } catch { return { deleted: 0, bytes: 0, orphans: 0, oldBytes: 0, failed: 0, error: true }; }
+      finally { this.sweeping = null; }
+    })();
+  }
+  ackCleanupNotice(input) { if (this.cleanupNotice && this.cleanupNotice.id === input?.id) this.cleanupNotice = null; return { ok: true }; }
+  // The set-aside parts of one job, after it completed and verified, was cancelled, or was removed unfinished. Only that job's, by exact id.
+  dropSetAsideParts(job) { try { removeSetAside(this.dirOf(job), job.id); } catch { /* best effort */ } }
+
   async historyPage(input) {
     this.archiveCompleted(); // imports completed records from older versions once, without scanning downloads
     return this.history.page(input);
@@ -341,6 +368,7 @@ export class DownloadQueue {
         if (!(lower.startsWith(`${id}-`) || lower.startsWith(`${id}.`)) || name === job.file) continue;
         try { fs.rmSync(path.join(directory, name), { recursive: true, force: true }); } catch { /* a file still in use is removed at the next start */ }
       }
+      removeSetAside(directory, job.id); // its set-aside parts in the hidden work folder
     } catch { /* best effort */ }
   }
 
@@ -369,7 +397,9 @@ export class DownloadQueue {
       if ((!selected || selected.has(job.id)) && this.canClear(job, filesIn(this.dirOf(job)))) { removed.push(job.id); taken.push({ index, job }); this.dropSession(job); return false; }
       return true;
     });
-    // Deliberately no file operations: clearing history never touches downloads.
+    // No downloads are touched: clearing the list never deletes a file. The one exception is a job that was never finished (a failed one with
+    // nothing on disk, a cancelled one): it can never be resumed from the list, so its set-aside parts (unused by design) go with it.
+    for (const { job } of taken) if (job.status !== 'completed') this.dropSetAsideParts(job);
     this.save();
     // The last removal can be undone for a short while (the records only; nothing was deleted, so nothing has to be brought back).
     const undoToken = taken.length ? randomUUID() : null;
@@ -1052,7 +1082,7 @@ export class DownloadQueue {
   }
 
   // What the app window needs to know about how many run at once and how fast.
-  queueInfo() { return { limit: this.settings.queueLimit, limitCount: this.settings.queueLimitCount, speedLimitKiB: this.settings.speedLimitKiB }; }
+  queueInfo() { return { limit: this.settings.queueLimit, limitCount: this.settings.queueLimitCount, speedLimitKiB: this.settings.speedLimitKiB, ...(this.cleanupNotice ? { cleanup: this.cleanupNotice } : {}) }; } // `cleanup` exists only while a notice waits for the window
 
   setSettings(input = {}) {
     const next = { ...this.settings };
@@ -1146,6 +1176,7 @@ export class DownloadQueue {
       }
       if (job.status === 'running') {
         job.status = 'completed'; job.completedAt = new Date().toISOString(); this.dropSession(job);
+        if (job.verification?.status !== 'failed') this.dropSetAsideParts(job); // verified: the untrusted earlier data can never be needed
         try { this.archiveCompleted([job]); }
         catch { job.notice = [job.notice, m('e.the-history-entry-could-not-be')].filter(Boolean).join(' '); }
       }
@@ -1385,7 +1416,7 @@ export class DownloadQueue {
     const destination = path.join(this.dirOf(job), filename);
     const partial = `${destination}.part`;
     if (fs.existsSync(partial)) {
-      fs.renameSync(partial, `${partial}.previous-${Date.now()}`);
+      setAside(partial); // hidden work folder; removed by the program (leftovers.js)
       job.notice = m('e.this-direct-file-is-downloading-again');
     }
     job.received = 0;
@@ -1603,7 +1634,7 @@ export class DownloadQueue {
     if (sources.length === 2) {
       this.phase(job, 'merging');
       const merged = path.join(this.dirOf(job), `${job.id}-${safeTitle(job.title)}.merge.part.${plan.extension}`);
-      if (fs.existsSync(merged)) fs.renameSync(merged, `${merged}.previous-${randomUUID()}`);
+      if (fs.existsSync(merged)) setAside(merged);
       await this.mediaMerger(files, merged, this.toolsDirectory, signal);
       this.phase(job, 'verifying');
       await this.verifyOutput(job, merged, null, { ...mediaExpectation(info), requireVideo: true, requireAudio: true }, signal);

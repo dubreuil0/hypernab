@@ -116,6 +116,7 @@ globalThis.HypernabText.addLanguage("de", {
   "app.reset.title": "„{section}“ auf Standard zurücksetzen?",
   "app.reset.text": "Die Einstellungen dieses Bereichs kehren zu ihren Standardwerten zurück. Ihre Downloads, der Verlauf und Ihre Dateien bleiben unberührt.",
   "app.reset.done": "Standardwerte wiederhergestellt.",
+  "app.cleanup.done": "Unnötige Teile einer früheren Version wurden entfernt; {size} frei.",
   "app.dl": "Download",
   "app.speedConn": "Tempo und Verbindungen",
   "app.desktop": "Desktop",

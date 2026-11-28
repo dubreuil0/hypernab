@@ -781,6 +781,14 @@ async function refresh() {
   render();
   $('connection').textContent = T('app.connected');
 }
+// The engine removes unneeded set-aside parts of finished downloads by itself. What a clean-up freed is announced once, quietly (never for 0 bytes).
+const shownCleanups = new Set();
+function showCleanup(cleanup) {
+  if (!cleanup?.id || !(cleanup.bytes > 0) || shownCleanups.has(cleanup.id)) return;
+  shownCleanups.add(cleanup.id);
+  message(T('app.cleanup.done', { size: fmt(cleanup.bytes) }));
+  api('/api/cleanup-notice/ack', { method: 'POST', body: JSON.stringify({ id: cleanup.id }) }).catch(() => { shownCleanups.delete(cleanup.id); });
+}
 async function status() {
   const info = await api('/api/status');
   renderSelection();
@@ -791,6 +799,7 @@ async function status() {
   if (document.activeElement !== $('dir-input')) $('dir-input').value = info.directory;
   renderLimit(info.queue);
   advanced.render(info.queue);
+  showCleanup(info.queue?.cleanup);
   await advanced.poll();
 }
 $('download-form').addEventListener('submit', async event => {
