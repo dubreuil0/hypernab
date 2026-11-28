@@ -6,6 +6,7 @@ const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 const { openJobLocation, playJob } = require('./job-location.cjs');
 const { TrayPanel } = require('./tray-panel.cjs');
+const { EngineSupervisor, eventFileLog } = require('./engine-supervisor.cjs');
 const { Updater, checkAtStart } = require('./updater.cjs');
 const { t, setLanguage } = require('./texts.cjs');
 // runs a Windows tool and gives its output (reading the default browser from the registry)
@@ -15,7 +16,7 @@ app.setAppUserModelId('com.hypernab.desktop'); // Windows shows the app's own na
 
 const port = Number(process.env.HYPERNAB_PORT || 17846);
 const origin = `http://127.0.0.1:${port}`;
-let window, tray, trayPanel, updater, engine, quitting = false, owned = false, token, instanceId;
+let window, tray, trayPanel, updater, quitting = false, token;
 let settings = { closeToTray: true, startMinimized: false, notifyOnFinish: true, watchClipboard: false, checkUpdatesOnStart: true }; // refreshed from the engine's Settings
 const root = app.isPackaged ? path.join(process.resourcesPath, 'engine') : path.resolve(__dirname, '..');
 const data = process.env.HYPERNAB_DATA_DIR || (app.isPackaged ? path.join(app.getPath('userData'), 'data') : path.join(root, 'data'));
@@ -31,23 +32,28 @@ async function request(route, body) {
   const response = await fetch(origin + route, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(5000) });
   const result = await response.json(); if (!response.ok) throw new Error(result.error || t('desk.err.connect')); return result;
 }
-async function startEngine() {
-  try { const status = await request('/api/status'); instanceId = status.instanceId; return; } catch {}
+// The engine is supervised for the whole run: if it is missing or stops without the app quitting, it is started again (see engine-supervisor.cjs).
+let shuttingDown = false;
+const eventLog = eventFileLog(path.join(data, 'engine-events.log'), fs);
+const supervisor = new EngineSupervisor({
+  probe: async () => { try { return await request('/api/status'); } catch { return null; } },
   // A listener with a different data directory must never be replaced or killed.
-  if (await fetch(origin, { signal: AbortSignal.timeout(1500) }).then(() => true, () => false)) throw new Error(t('desk.err.otherEngine'));
-  fs.mkdirSync(data, { recursive: true });
-  // Node keeps a pool of helper threads for file and name-lookup work; on Windows each one holds ~8 MB from the first file write on.
-  // Two are plenty for downloads (measured: same speed, no steady growth over many downloads) and keep ~16 MB free. A user's own value wins.
-  engine = spawn(node, [path.join(root, 'src/server.js')], { cwd: root, env: { ...process.env, UV_THREADPOOL_SIZE: process.env.UV_THREADPOOL_SIZE || '2', HYPERNAB_DATA_DIR: data, HYPERNAB_DOWNLOAD_DIR: downloads, HYPERNAB_VERSION: app.getVersion(), HYPERNAB_LOCALE: process.env.HYPERNAB_LOCALE || app.getLocale() }, windowsHide: true, stdio: 'ignore' });
-  let error; engine.on('error', e => { error = e; });
-  owned = true;
-  for (let i = 0; i < 80; i++) {
-    if (error) throw error;
-    if (engine.exitCode !== null) throw new Error(t('desk.err.engineStart'));
-    try { const status = await request('/api/status'); instanceId = status.instanceId; return; } catch {}
-    await new Promise(resolve => setTimeout(resolve, 150));
+  otherListener: () => fetch(origin, { signal: AbortSignal.timeout(1500) }).then(() => true, () => false),
+  eventLog: text => { fs.mkdirSync(data, { recursive: true }); eventLog(text); }, // <data>/engine-events.log: fixed words, codes and numbers only
+  isQuitting: () => quitting || shuttingDown,
+  onCleanExit: () => { if (!quitting) { quitting = true; app.quit(); } }, // explicit Native shutdown must also close the owning desktop
+  onState: state => { engineState = state; },
+  spawnEngine: () => {
+    fs.mkdirSync(data, { recursive: true });
+    // Node keeps a pool of helper threads for file and name-lookup work; on Windows each one holds ~8 MB from the first file write on.
+    // Two are plenty for downloads (measured: same speed, no steady growth over many downloads) and keep ~16 MB free. A user's own value wins.
+    return spawn(node, [path.join(root, 'src/server.js')], { cwd: root, env: { ...process.env, UV_THREADPOOL_SIZE: process.env.UV_THREADPOOL_SIZE || '2', HYPERNAB_DATA_DIR: data, HYPERNAB_DOWNLOAD_DIR: downloads, HYPERNAB_VERSION: app.getVersion(), HYPERNAB_LOCALE: process.env.HYPERNAB_LOCALE || app.getLocale() }, windowsHide: true, stdio: 'ignore' });
   }
-  throw new Error(t('desk.err.engineLate'));
+});
+let engineState = 'starting';
+async function startEngine() {
+  try { await supervisor.start(new Error(t('desk.err.otherEngine'))); }
+  catch (error) { throw error.message.startsWith('engine ') ? new Error(t(error.message === 'engine did not answer' ? 'desk.err.engineLate' : 'desk.err.engineStart')) : error; }
 }
 // Optional (Settings, off by default): when the window gets focus and the clipboard holds link(s) not offered before, the window shows a quiet
 // "add them?" strip. The clipboard is read only then and only while the setting is on; the text stays in memory and is never stored or sent.
@@ -80,17 +86,18 @@ async function quit(finish) {
   if (quitting) return;
   clearTimeout(trayClickTimer);
   trayPanel?.close();
-  if (owned) {
+  if (supervisor.owned) {
+    shuttingDown = true; // the engine is about to end on purpose: the supervisor must not start it again
     try {
       await request('/api/queue/stop', {});
-      await request('/api/queue/bulk', { action: 'pause', all: true });
+      await request('/api/queue/bulk', { action: 'pause', all: true, onQuit: true }); // paused by the app, not by the user: they carry on at the next start
       for (let i = 0; i < 100; i++) {
         const jobs = await request('/api/jobs');
         if (!jobs.some(job => job.settling || ['queued', 'running'].includes(job.status))) break;
         await new Promise(resolve => setTimeout(resolve, 100));
       }
-      await request('/api/app/shutdown', { confirm: true, instanceId });
-    } catch (error) { dialog.showErrorBox(t('desk.keptTitle'), t('desk.err.shutdown', { message: error.message })); return; }
+      await request('/api/app/shutdown', { confirm: true, instanceId: supervisor.instanceId });
+    } catch (error) { shuttingDown = false; dialog.showErrorBox(t('desk.keptTitle'), t('desk.err.shutdown', { message: error.message })); return; }
   }
   quitting = true; typeof finish === 'function' ? finish() : app.quit(); // a menu click passes an event object here, not a function
 }
@@ -254,7 +261,6 @@ else {
         { label: t('desk.menu.update'), click: () => { if (updater) void updater.check(true); else void dialog.showMessageBox({ type: 'info', message: t('desk.update.installedOnly') }); } }, { label: t('desk.menu.quit'), click: () => quit() }]));
     };
     rebuildMenu();
-    engine?.once('exit', code => { if (code === 0 && !quitting) { quitting = true; app.quit(); } }); // explicit Native shutdown must also close the owning desktop
     windowReady = true;
     if (showRequested || (!nativeBackground && !(startedByWindows && settings.startMinimized))) show();
     await watchJobs(); setInterval(watchJobs, 2000).unref();

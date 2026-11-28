@@ -32,7 +32,8 @@ One set of controls for the app window, the on-page panel and the small extensio
 
 - **Dense:** one-line rows (~27 px), progress bar and % in the Size / progress column, the old second line (error, failed check, partial kept) behind the Status badge (tooltip; click or Enter opens the row's details), drag grip only on hover/focus, icon-only list toolbar with counts (`data-count`). Narrow windows hide Remaining, then Speed, then Size.
 - **Right-to-left:** numeric texts (size, speed, remaining, %) are isolated in `rtl.css` so they read left to right.
-- **"At the same time":** `.hd-check` + number field (1–20) with −/+ icon buttons; box off = all start, the number is remembered (`queueLimitCount`).
+- **"At the same time":** reads as one sentence, `.hd-check` + "At most" (`app.concurrent`) + number field (1–20) with −/+ icon buttons + "downloads at once" (`app.concurrent.unit`, `.queue-limit-unit`); box off = all start, the number is remembered (`queueLimitCount`). The tick of every `.hd-check` is centred by the box itself (`.hd-check.hd-check:checked::after`; the doubled class out-ranks the old generic rule in `app.css`).
+- **Size / progress column (Dense):** three slots anchored at the end of the column, `[text, end-aligned | bar 5 em | % 2.7 em]` (`.dn-text`, `.dn-bar`, `.dn-pct`), so every bar and % sits at the same x in every row; rows without progress keep empty slots (`.dn-bar.blank`). A column narrower than 19 em shrinks the bar, below 16 em it is dropped (container query); rows that stack (≤ 650 px) start the text at the left.
 
 ## Settings page (0.22.0)
 

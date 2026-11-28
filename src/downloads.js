@@ -194,8 +194,9 @@ export class DownloadQueue {
     this.stopping = false;
     this.pageResolves = 0; this.pageWaiters = []; // re-reading pages for expired addresses: a few at a time, never one per download
     try {
-      this.jobs = JSON.parse(fs.readFileSync(stateFile, 'utf8')).map(job => ({
-        ...job, resumeRequested: false, speed: 0, status: ['queued', 'running'].includes(job.status) ? 'interrupted' : job.status,
+      this.jobs = JSON.parse(fs.readFileSync(stateFile, 'utf8')).map(({ resumeOnStart, ...job }) => ({
+        // A download the app itself paused while closing/updating (marked by batch(..., onQuit)) goes back to waiting; a user's pause stays.
+        ...job, resumeRequested: false, speed: 0, status: ['queued', 'running'].includes(job.status) ? 'interrupted' : resumeOnStart === true && job.status === 'paused' ? 'queued' : job.status,
         sizeKind: job.sizeKind || (job.total > 0 ? job.status === 'completed' || job.transfer?.method === 'parallel-http' ? 'exact' : 'approx' : 'unknown'),
         error: ['queued', 'running'].includes(job.status) ? m('e.the-app-was-closed-you-can') : job.error
       }));
@@ -389,12 +390,12 @@ export class DownloadQueue {
 
   transition(job, action) {
     if (action === 'pause' && ['running', 'queued'].includes(job.status)) {
-      job.status = 'paused'; job.resumeRequested = false; job.speed = 0;
+      job.status = 'paused'; job.resumeRequested = false; job.speed = 0; delete job.resumeOnStart;
       this.meter(job).stage('pausing');
       this.active.get(job.id)?.abort(); return true;
     }
     if (action === 'resume' && ['paused', 'interrupted', 'held'].includes(job.status) && !job.resumeRequested) {
-      job.error = null; job.speed = 0;
+      job.error = null; job.speed = 0; delete job.resumeOnStart;
       if (this.active.has(job.id)) job.resumeRequested = true;
       else job.status = 'queued';
       return true;
@@ -402,7 +403,7 @@ export class DownloadQueue {
     // "Try again" on several rows: only failed downloads; the bytes already on disk are kept and used when the source still matches.
     if (action === 'retry' && job.status === 'failed' && !this.active.has(job.id)) { this.requeue(job); return true; }
     if (action === 'cancel' && ['running', 'queued', 'held', 'paused', 'interrupted', 'failed'].includes(job.status)) {
-      job.status = 'cancelled'; job.resumeRequested = false; job.speed = 0; this.dropSession(job);
+      job.status = 'cancelled'; job.resumeRequested = false; job.speed = 0; delete job.resumeOnStart; this.dropSession(job);
       this.meter(job).stage('cancelled');
       if (this.active.has(job.id)) this.active.get(job.id).abort(); else this.discardPartial(job); // a running worker discards when it has stopped
       return true;
@@ -410,14 +411,17 @@ export class DownloadQueue {
     return false;
   }
 
-  batch(action, { ids, all = false } = {}) {
+  // `onQuit` (sent only by the desktop shell while it closes or updates the app): the pause is the app's, not the user's, so the downloads
+  // that were running or waiting are marked and go on by themselves at the next start. A pause the user chose carries no mark.
+  batch(action, { ids, all = false, onQuit = false } = {}) {
     if (!['pause', 'resume', 'cancel', 'retry'].includes(action)) throw new Error(m('e.invalid-bulk-action'));
     if (typeof all !== 'boolean' || (all && ids !== undefined) || (!all && ids === undefined)) throw new Error(m('e.specify-all-jobs-or-a-specific'));
     const selected = all ? null : this.validateIds(ids);
     let changed = 0, skipped = 0;
     for (const job of this.jobs) {
       if (selected && !selected.has(job.id)) continue;
-      if (this.transition(job, action)) changed++; else skipped++;
+      const was = job.status;
+      if (this.transition(job, action)) { changed++; if (onQuit === true && action === 'pause' && ['running', 'queued'].includes(was)) job.resumeOnStart = true; } else skipped++;
     }
     // "Pause all" only touches the jobs that exist right now; there is no sticky queue-wide
     // pause, so downloads added or retried afterwards start normally.

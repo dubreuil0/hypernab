@@ -30,7 +30,9 @@
 .hd-switch:checked::after { inset-inline-start:1.3em;background:var(--accent-ink,#142010); }
 .hd-check { width:1.25em;height:1.25em;border-radius:.3em;border:1.5px solid var(--border-strong,#46534e);background:var(--field,#101618); }
 .hd-check:checked { background:var(--accent,#b6f36b);border-color:var(--accent,#b6f36b); }
-.hd-check:checked::after { content:"";position:absolute;inset-block-start:.12em;inset-inline-start:.38em;width:.3em;height:.6em;border:solid var(--accent-ink,#142010);border-width:0 2px 2px 0;transform:rotate(45deg); }
+/* The tick: centred in the box by inset:0 + auto margins (also right-to-left); the shift lifts the L-shaped mark so the drawn tick, not its box, is centred.
+   The doubled class out-ranks the app window's old generic `input[type=checkbox]:checked:after` rule (app.css), which used to leave the tick off-centre. */
+.hd-check.hd-check:checked::after { content:"";position:absolute;inset:0;margin:auto;box-sizing:content-box;width:.3em;height:.6em;border:solid var(--accent-ink,#142010);border-width:0 .13em .13em 0;transform:translateY(-.12em) rotate(45deg); }
 .hd-switch:disabled,.hd-check:disabled { opacity:.5;cursor:default; }
 .hd-toggle { display:inline-flex;align-items:center;gap:.6em;cursor:pointer; }
 

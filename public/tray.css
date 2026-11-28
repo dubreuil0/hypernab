@@ -11,7 +11,7 @@ html,body { height:100%;overflow:hidden; }
 .tray-summary>strong { font-size:1.6rem;line-height:1.2;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap; }
 .tray-summary .hint { margin:0; }
 .tray-summary>#tray-counts { grid-column:1/-1;margin-block-start:.2em; }
-.tray-limit { flex:none;margin:0;justify-content:space-between;padding-inline:.1em; }
+.tray-limit { flex:none;margin:0;justify-content:flex-start;flex-wrap:wrap;gap:.3em .6em;padding-inline:.1em; } /* one sentence: box, "At most", number, "downloads at once" */
 .tray-limit .hd-toggle { color:var(--text); }
 #tray-rows { flex:1;min-height:0;overflow:auto; }
 .tray-row { display:grid;grid-template-columns:minmax(0,1fr) 5.4em 5em 2.3em;align-items:center;column-gap:.6em;min-height:2.4em;padding:.1em .5em;background:var(--panel);border-radius:5px;margin-bottom:3px; }

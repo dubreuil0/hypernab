@@ -284,11 +284,16 @@ function buildRow(job) {
     if (dense) {
       // Size cell: the sizes, then a thin bar and the percentage while a download has progress.
       const sizeCell = top.querySelector('.compact-size');
-      if (sizeCell && view.percent !== null && job.status !== 'completed') {
-        const pct = Math.max(0, Math.min(100, view.percent)), bar = el('span', 'dn-bar');
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', '100%'); svg.setAttribute('height', '3'); svg.setAttribute('aria-hidden', 'true');
-        const rect = document.createElementNS(svg.namespaceURI, 'rect'); rect.setAttribute('width', `${pct}%`); rect.setAttribute('height', '3'); svg.append(rect); bar.append(svg);
-        sizeCell.replaceChildren(el('span', 'dn-text', view.size), bar, el('span', 'dn-pct', `${Math.floor(pct)}%`));
+      // Three fixed slots anchored at the end of the column (see compact.css): text | bar | %. A row without progress keeps the slots empty.
+      if (sizeCell) {
+        const parts = [el('span', 'dn-text', view.size)];
+        if (view.percent !== null && job.status !== 'completed') {
+          const pct = Math.max(0, Math.min(100, view.percent)), bar = el('span', 'dn-bar');
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', '100%'); svg.setAttribute('height', '3'); svg.setAttribute('aria-hidden', 'true');
+          const rect = document.createElementNS(svg.namespaceURI, 'rect'); rect.setAttribute('width', `${pct}%`); rect.setAttribute('height', '3'); svg.append(rect); bar.append(svg);
+          parts.push(bar, el('span', 'dn-pct', `${Math.floor(pct)}%`));
+        } else parts.push(el('span', 'dn-bar blank'), el('span', 'dn-pct'));
+        sizeCell.replaceChildren(...parts);
       }
       if (flags.length) {
         const full = `${stage}: ${flags.join(' · ')}`;

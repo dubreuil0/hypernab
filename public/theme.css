@@ -44,6 +44,8 @@ html:is([data-appearance="compact"],[data-appearance="dense"]) #view-history { f
 .history-name { overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600; }
 .history-size,.history-date,.history-host { overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted);font-size:.95rem; }
 .history-size,.history-date { font-variant-numeric:tabular-nums; }
+.history-size { text-align:end; } /* sizes end-aligned so the decimals and units line up; the heading follows (right-to-left already does it, see rtl.css) */
+html:not([dir="rtl"]) .history-columns>:nth-child(2) { text-align:end; }
 .history-actions { display:flex;justify-content:flex-end;gap:2px;flex:none; }
 .history-actions .btn.icon-only { width:26px;height:26px;min-height:26px;padding:4px; }
 .history-actions .ic { width:16px;height:16px; }
@@ -154,9 +156,11 @@ html:is([data-appearance="compact"],[data-appearance="dense"]) .settings-more>su
 .queue-head { margin-bottom:8px;align-items:center;gap:6px 18px; }
 .queue-head .queue-stats { margin-inline-start:auto; }
 .queue-limit-field { display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-inline-start:10px; }
+html[data-text-size] .queue-limit-field { font-size:.92rem; } /* follows the text size like the other toolbar texts (it stayed at 12 px) */
 html[data-appearance="compact"] .queue-limit-field { min-height:25px; } /* the row keeps the height the old drop-down gave it */
 .queue-limit-num { display:inline-flex;align-items:center;gap:3px; }
 .queue-limit-num.off { opacity:.55; } /* box off: every download runs at once; the number is dimmed but still editable and remembered */
+.queue-limit-unit { margin-inline-start:.4em;white-space:nowrap; } /* "downloads at once" after the number: the control reads as one sentence */
 .queue-limit-num .hd-input { width:3em;min-height:2em;padding:0 .3em;text-align:center;font-variant-numeric:tabular-nums; }
 .queue-limit-num .hd-icon-btn { width:2em;height:2em; }
 .queue-stats { display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 18px;margin:0;color:var(--muted);font-size:12px; }

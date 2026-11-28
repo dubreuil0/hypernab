@@ -23,6 +23,7 @@ if (!fs.existsSync(tokenFile)) fs.writeFileSync(tokenFile, randomBytes(32).toStr
 const token = fs.readFileSync(tokenFile, 'utf8').trim();
 const queue = new DownloadQueue({ directory: process.env.HYPERNAB_DOWNLOAD_DIR || path.join(root, 'downloads'), stateFile: path.join(dataDir, 'queue.json'), toolsDirectory: path.join(root, 'tools'), locale: process.env.HYPERNAB_LOCALE });
 const automation = new Automation(queue, path.join(dataDir, 'automation.json'));
+setImmediate(() => queue.pump()); // downloads the app paused while closing or updating were put back to waiting by the queue; this lets them run
 const automationTimer = setInterval(() => { if (!queue.stopping) void automation.tick(); }, 1000);
 automationTimer.unref();
 

@@ -145,6 +145,7 @@ html:is([data-appearance="compact"],[data-appearance="dense"]) .settings-head { 
 .job-note { display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:6px;color:var(--muted);cursor:help; }
 .job-note:hover,.job-note:focus-visible { color:var(--text); }
 .job-note .ic { width:16px;height:16px; }
+.job-actions>.job-note { align-self:center; } /* in the wide cards the note sat 4 px above the buttons next to it */
 #bulk-text { width:100%;min-height:9rem;resize:vertical;font-family:inherit; }
 #bulk-dialog { width:min(34rem,92vw); }
 .clip-banner { display:flex;align-items:center;gap:10px;padding:6px 10px;margin-bottom:10px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--muted); }
@@ -180,7 +181,8 @@ html[data-appearance="dense"] .queue-limit-field { order:4;margin-inline-start:a
 html[data-appearance="dense"] .queue-head .queue-stats { order:5;margin-inline-start:0;flex-wrap:nowrap;gap:2px 12px;white-space:nowrap; }
 html[data-appearance="dense"] .list-actions .list-tools { order:6;margin:0;gap:6px; }
 html[data-appearance="dense"] #automation-bar { order:9;flex-basis:100%; }
-html[data-appearance="dense"] .list-search { padding:1px 8px; }
+html[data-appearance="dense"] .list-search { padding:1px 8px;flex:1 1 auto;min-width:0; }
+html[data-appearance="dense"] .list-search input { width:7.5em; } /* a short field: the toolbar stays on one row at 1280 px in Turkish and English */
 html[data-appearance="dense"] .list-actions .list-tools .field.inline>span:first-child { display:none; } /* the sort list names itself (aria-label) and shows the current order */
 html[data-appearance="dense"] .queue-top { column-gap:8px; }
 html[data-appearance="dense"] .queue-top .btn.sm,html[data-appearance="dense"] .queue-top .btn.icon-only { min-height:26px;padding-block:3px; }
@@ -204,14 +206,35 @@ html[data-appearance="dense"] .job:hover .reorder-handle,html[data-appearance="d
 html[data-appearance="dense"] .job:hover .reorder-handle.reorder-off,html[data-appearance="dense"] .job:focus-within .reorder-handle.reorder-off { opacity:.4; }
 @media (hover:none) { html[data-appearance="dense"] .job .reorder-handle { opacity:1; } }
 /* size column: sizes, a thin bar and the percentage */
-html[data-appearance="dense"] .compact-size { display:flex;align-items:center;gap:6px; }
-html[data-appearance="dense"] .dn-text { flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis; }
-html[data-appearance="dense"] .dn-bar { flex:1 1 28px;min-width:20px;height:3px;border-radius:2px;background:var(--track);overflow:hidden; }
+/* Anchored at the END of the column, so every bar and % sits at the same x in every row: [ size text, end-aligned | bar, fixed | %, fixed slot ].
+   Rows with no progress keep empty bar/% slots, so their text ends at the same x. A narrow column shrinks the bar, then drops it (container query). */
+html[data-appearance="dense"] .compact-size { display:grid;grid-template-columns:minmax(0,1fr) auto 2.7em;align-items:center;container-type:inline-size;font-variant-numeric:tabular-nums; }
+html[data-appearance="dense"] .dn-text { grid-column:1;min-width:0;padding-inline-end:.5em;overflow:hidden;text-overflow:ellipsis;text-align:end;white-space:nowrap; }
+html[data-appearance="dense"] .dn-bar { grid-column:2;width:5em;margin-inline-end:.5em;height:3px;border-radius:2px;background:var(--track);overflow:hidden; }
+html[data-appearance="dense"] .dn-bar.blank { background:transparent; }
 html[data-appearance="dense"] .dn-bar svg { display:block; }
 html[data-appearance="dense"] .dn-bar rect { fill:var(--accent); }
-html[data-appearance="dense"] .dn-pct { flex:none;min-width:3ch;text-align:end;color:var(--text); }
+html[data-appearance="dense"] .dn-pct { grid-column:3;text-align:end;color:var(--text);white-space:nowrap; }
+@container (max-width:19em) { html[data-appearance="dense"] .dn-bar { width:2.5em; } }
+@container (max-width:16em) { html[data-appearance="dense"] .dn-bar { display:none; } }
+/* speed and remaining: numbers end-aligned (units and decimals line up row to row), the headings too; only where the rows are one line with a heading row */
+@media(min-width:651px) {
+  html[data-appearance="dense"] :is(.compact-speed,.compact-eta) { text-align:end; }
+  html[data-appearance="dense"] .col-head:is([data-col="speed"],[data-col="eta"]) { justify-content:flex-end; }
+}
+@media(min-width:1021px) {
+  html[data-appearance="compact"] :is(.compact-speed,.compact-eta) { text-align:end; }
+  html[data-appearance="compact"] .col-head:is([data-col="speed"],[data-col="eta"]) { justify-content:flex-end; }
+}
+/* a row that stacks (650 px and below): the text starts at the left like the title; the bar and % still sit at fixed places */
+@media(max-width:650px) {
+  html[data-appearance="dense"] .compact-size { grid-template-columns:minmax(0,10em) auto 2.7em;justify-content:start; }
+  html[data-appearance="dense"] .dn-text { text-align:start; }
+  html[data-appearance="dense"] .job-state.flagged { margin-inline-start:0;max-width:100%;padding-inline:8px; }
+}
 /* status column: a short badge; an info mark when the row has a longer text (error, failed check...), shown in full on hover and in the details */
-html[data-appearance="dense"] .job-state.flagged { justify-self:start;max-width:100%;padding:1px 8px;border-radius:10px;background:var(--chip);cursor:pointer; }
+html[data-appearance="dense"] .job-state { padding-inline:0; } /* the status text starts at the column's edge (under its heading) whether or not it is a badge */
+html[data-appearance="dense"] .job-state.flagged { justify-self:start;max-width:calc(100% + 6px);padding:1px 6px;margin-inline-start:-6px;border-radius:10px;background:var(--chip);cursor:pointer; } /* the badge's padding sits in the column gap, so its text lines up with the plain statuses */
 html[data-appearance="dense"] .job-state.flagged.failed { background:var(--danger-bg);color:var(--danger); }
 html[data-appearance="dense"] .job-state .ic { width:13px;height:13px;margin-inline-start:4px;vertical-align:-2px; }
 /* rows stay on one line down to 651 px, the columns thinned out by the layout code; below that they stack like Compact's rows (the grid there has room for 24 px buttons) */
