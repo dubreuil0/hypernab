@@ -135,6 +135,7 @@ async function watchJobs() {
   if (watching || quitting) return; watching = true;
   try {
     const jobs = await request('/api/jobs');
+    if (trayPanel?.visible) await loadSettings(); // the panel shows "At the same time" and the theme: read them fresh only while it is open
     trayPanel?.update(jobs, settings);
     void updater?.idle(jobs).catch(() => {});
     for (const job of jobs) {
@@ -227,7 +228,8 @@ else {
       throw new Error(t('desk.err.command'));
     });
     trayPanel = new TrayPanel({ BrowserWindow, screen: require('electron').screen, origin,
-      onRefresh: watchJobs, onOpen: show, onAction: body => request('/api/queue/bulk', body) });
+      onRefresh: watchJobs, onOpen: show, onAction: body => request('/api/queue/bulk', body),
+      onSetting: async body => { await request('/api/settings', body); await loadSettings(); } });
     if (app.isPackaged && process.env.HD_DESKTOP_TEST !== '1') {
       const { autoUpdater } = require('electron-updater');
       updater = new Updater({ autoUpdater, dialog, version: app.getVersion(), onInstall: finish => quit(finish) });

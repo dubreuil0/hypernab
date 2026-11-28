@@ -2,6 +2,7 @@ import { canPause, canResume, canRetry, canCancel, visibleJobs, selectionState, 
 import { progressView, durationText } from './progress-view.js';
 import { setupAdvanced } from './advanced.js';
 import { setupHistory, canPlayFile } from './history-view.js';
+import { setupQueueLimit } from './queue-limit.js';
 import { COLUMNS, GAP, isAuto, effectiveLayout, searchJobs, sortJobs, normalizeLayout, sameLayout, clampWidth, gridTemplate, minimumWidth, visibleColumns, fitWidth, sortLabels } from './list-tools.js';
 
 const T = (key, vars) => globalThis.HypernabText.t(key, vars), TN = (key, count, vars) => globalThis.HypernabText.tn(key, count, vars), LOCALE = () => globalThis.HypernabText.language();
@@ -44,7 +45,7 @@ function icon(name) {
   const use = document.createElementNS(svg.namespaceURI, 'use'); use.setAttribute('href', `#i-${name}`); svg.append(use); return svg;
 }
 // Every action uses the shared SVG sprite, including text buttons in settings and confirmation dialogs.
-const buttonIcons = { 'add-button': 'download', 'close-preview': 'x', 'deselect-all': 'x', 'cancel-power': 'x', 'open-downloads': 'folder', 'dir-reset': 'reset', 'reset-confirms': 'reset', 'save-speed': 'check', 'cancel-schedule': 'x', 'queue-confirm-cancel': 'x', 'queue-confirm-accept': 'check', 'reset-confirm-cancel': 'x', 'reset-confirm-accept': 'check' };
+const buttonIcons = { 'add-button': 'download', 'close-preview': 'x', 'deselect-all': 'x', 'cancel-power': 'x', 'open-downloads': 'folder', 'dir-reset': 'reset', 'reset-confirms': 'reset', 'queue-confirm-cancel': 'x', 'queue-confirm-accept': 'check', 'reset-confirm-cancel': 'x', 'reset-confirm-accept': 'check' };
 for (const button of document.querySelectorAll('button.btn')) {
   const text = button.textContent.trim();
   if (text && !button.getAttribute('aria-label')) button.setAttribute('aria-label', text);
@@ -781,7 +782,7 @@ async function status() {
   for (const [id, enabled] of [['ytdlp-state', info.ytDlp], ['ffmpeg-state', info.ffmpeg]]) {
     $(id).textContent = enabled ? T('app.ready') : T('app.notInstalled'); $(id).className = `badge${enabled ? ' ok' : ''}`;
   }
-  $('dir-current').textContent = info.directory;
+  $('dir-current').textContent = info.directory; $('dir-current').title = info.directory;
   if (document.activeElement !== $('dir-input')) $('dir-input').value = info.directory;
   renderLimit(info.queue);
   advanced.render(info.queue);
@@ -882,38 +883,13 @@ async function submitPending(mode, confirmedDuplicate = false) {
 }
 $('confirm-download').addEventListener('click', () => submitPending('now'));
 $('queue-download').addEventListener('click', () => submitPending('queue'));
-// How many downloads run at the same time: a box (on = at most that many, off = all of them) and a number 1-20 that is remembered while the box is off.
-// The number is sent when it is confirmed (Enter, leaving the field, the - and + buttons), never per keystroke; a value that is not 1-20 goes back.
-const LIMIT_MIN = 1, LIMIT_MAX = 20;
-let limitCount = 6;
-function renderLimit(queue) {
-  if (!queue) return;
-  const on = queue.limit !== 'all';
-  limitCount = Number.isInteger(queue.limitCount) ? queue.limitCount : on ? queue.limit : limitCount;
-  if (document.activeElement !== $('queue-limit-on')) $('queue-limit-on').checked = on;
-  if (document.activeElement !== $('queue-limit-count')) $('queue-limit-count').value = String(limitCount);
-  $('queue-limit-num').classList.toggle('off', !on);
-  $('queue-limit-down').disabled = limitCount <= LIMIT_MIN; $('queue-limit-up').disabled = limitCount >= LIMIT_MAX;
-}
+// How many downloads run at the same time: one model shared with the tray panel (queue-limit.js).
 async function queueCall(route, body) {
   try { await api(route, { method: 'POST', body: JSON.stringify(body || {}) }); await Promise.all([refresh(), status()]); }
   catch (error) { queueMessage(error.message, true); status().catch(() => {}); }
 }
-function commitLimitCount(text) {
-  const clean = String(text).trim(), n = /^\d{1,2}$/.test(clean) ? Number(clean) : NaN;
-  if (!(n >= LIMIT_MIN && n <= LIMIT_MAX) || n === limitCount) { $('queue-limit-count').value = String(limitCount); return; }
-  limitCount = n; $('queue-limit-count').value = String(n); renderLimit({ limit: $('queue-limit-on').checked ? n : 'all', limitCount: n });
-  queueCall('/api/settings', { queueLimitCount: n });
-}
-$('queue-limit-on').addEventListener('change', () => queueCall('/api/settings', { queueLimit: $('queue-limit-on').checked ? limitCount : 'all' }));
-$('queue-limit-count').addEventListener('change', () => commitLimitCount($('queue-limit-count').value));
-$('queue-limit-count').addEventListener('keydown', event => {
-  if (event.key === 'Enter') { event.preventDefault(); commitLimitCount($('queue-limit-count').value); }
-  else if (event.key === 'Escape') { $('queue-limit-count').value = String(limitCount); }
-  else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); commitLimitCount(String(Math.min(LIMIT_MAX, Math.max(LIMIT_MIN, (Number($('queue-limit-count').value) || limitCount) + (event.key === 'ArrowUp' ? 1 : -1))))); }
-});
-$('queue-limit-down').addEventListener('click', () => commitLimitCount(String(limitCount - 1)));
-$('queue-limit-up').addEventListener('click', () => commitLimitCount(String(limitCount + 1)));
+const queueLimit = setupQueueLimit({ send: body => queueCall('/api/settings', body) });
+const renderLimit = queueLimit.render;
 const sizeText = option => option.filesize ? (option.sizeKind === 'exact' ? fmt(option.filesize) : T('app.sizeApprox', { size: fmt(option.filesize) })) : T('app.size.unknown');
 const audioText = { included: T('app.audio.included'), merged: T('app.audio.merged'), none: T('app.audio.none') };
 function renderQuality(info) {

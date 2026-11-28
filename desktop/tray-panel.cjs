@@ -6,6 +6,23 @@ const pauseable = job => ['running', 'queued'].includes(job.status);
 const resumable = job => ['paused', 'interrupted', 'held'].includes(job.status) && !job.resumeRequested;
 const speed = job => job.status === 'running' && Number.isFinite(job.speed) && job.speed > 0 ? job.speed : 0;
 
+const COUNT = n => Number.isInteger(n) && n >= 1 && n <= 20;
+// Progress of a running row, 0-100, or null when the size is not known.
+const percent = job => {
+  const p = job.progress?.percent;
+  if (Number.isFinite(p)) return Math.max(0, Math.min(100, Math.round(p)));
+  return job.total > 0 && Number.isFinite(job.received) ? Math.max(0, Math.min(100, Math.round(job.received / job.total * 100))) : null;
+};
+// "At the same time" as the engine reports it (settings.queue): limit 'all' | 1-20 and the remembered number.
+const queueView = queue => (queue && (queue.limit === 'all' || COUNT(queue.limit)) ? { limit: queue.limit, limitCount: COUNT(queue.limitCount) ? queue.limitCount : COUNT(queue.limit) ? queue.limit : 6 } : null);
+// The one setting the panel may change: exactly queueLimit ('all' or 1-20) or queueLimitCount (1-20), nothing else.
+const limitBody = body => {
+  const keys = body && typeof body === 'object' && !Array.isArray(body) ? Object.keys(body) : [];
+  if (keys.length !== 1) return null;
+  if (keys[0] === 'queueLimit' && (body.queueLimit === 'all' || COUNT(body.queueLimit))) return { queueLimit: body.queueLimit };
+  if (keys[0] === 'queueLimitCount' && COUNT(body.queueLimitCount)) return { queueLimitCount: body.queueLimitCount };
+  return null;
+};
 // At most five rows; no URLs, headers, cookies or file paths cross this bridge.
 function traySnapshot(jobs, appearance = {}) {
   const wanted = ['running', 'queued', 'paused', 'interrupted'];
@@ -18,7 +35,8 @@ function traySnapshot(jobs, appearance = {}) {
     paused: jobs.filter(resumable).length,
     speed: jobs.reduce((sum, job) => sum + speed(job), 0),
     canPause: jobs.some(pauseable), canResume: jobs.some(resumable), more: Math.max(0, rows.length - 5),
-    rows: rows.slice(0, 5).map(job => ({ id: job.id, title: String(job.title === 'video' ? job.host || 'Video' : job.title || 'Video').slice(0, 140), status: shown(job), speed: speed(job), canPause: pauseable(job), canResume: resumable(job) })),
+    rows: rows.slice(0, 5).map(job => ({ id: job.id, title: String(job.title === 'video' ? job.host || 'Video' : job.title || 'Video').slice(0, 140), status: shown(job), speed: speed(job), percent: percent(job), canPause: pauseable(job), canResume: resumable(job) })),
+    queue: queueView(appearance.queue),
     appearance: {
       theme: ['dark', 'light', 'system'].includes(appearance.theme) ? appearance.theme : 'dark',
       accent: ['green', 'blue', 'orange', 'violet'].includes(appearance.accent) ? appearance.accent : 'green',
@@ -35,8 +53,8 @@ function panelBounds(anchor, area) {
     y: Math.round(clamp(below ? anchor.y + anchor.height + gap : anchor.y - height - gap, area.y + gap, area.y + area.height - height - gap)) };
 }
 class TrayPanel {
-  constructor({ BrowserWindow, screen, origin, onRefresh, onOpen, onAction }) {
-    Object.assign(this, { BrowserWindow, screen, origin, onRefresh, onOpen, onAction });
+  constructor({ BrowserWindow, screen, origin, onRefresh, onOpen, onAction, onSetting }) {
+    Object.assign(this, { BrowserWindow, screen, origin, onRefresh, onOpen, onAction, onSetting });
     this.window = null; this.busy = false;
   }
   get visible() { return !!this.window && !this.window.isDestroyed() && this.window.isVisible(); }
@@ -74,6 +92,13 @@ class TrayPanel {
     if (command === 'close') { this.close(); return true; }
     if (command === 'open') { this.close(); this.onOpen(); return true; }
     if (command === 'refresh') { await this.onRefresh(); return true; }
+    if (command === 'queue-limit') {
+      const body = limitBody(id);
+      if (!body || typeof this.onSetting !== 'function') throw new Error(t('desk.err.panelAction'));
+      if (this.busy) throw new Error(t('desk.err.busy'));
+      this.busy = true;
+      try { await this.onSetting(body); await this.onRefresh(); return true; } finally { this.busy = false; }
+    }
     if (!['pause', 'resume', 'pause-all', 'resume-all'].includes(command)) throw new Error(t('desk.err.panelAction'));
     const all = command.endsWith('-all');
     if ((!all && (typeof id !== 'string' || !ID.test(id))) || (all && id !== undefined)) throw new Error(t('desk.err.jobId'));
@@ -85,4 +110,4 @@ class TrayPanel {
     } finally { this.busy = false; }
   }
 }
-module.exports = { TrayPanel, traySnapshot, panelBounds };
+module.exports = { TrayPanel, traySnapshot, panelBounds, limitBody };

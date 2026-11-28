@@ -9,8 +9,6 @@
 [dir="rtl"] .count { margin-left:0;margin-right:7px; }
 [dir="rtl"] .select-bar .toolbar { margin-left:0;margin-right:auto; }
 [dir="rtl"] .saved { margin-left:0;margin-right:auto; }
-[dir="rtl"] .unit-input input { padding-right:11px;padding-left:62px; }
-[dir="rtl"] .unit-input>span { right:auto;left:12px; }
 [dir="rtl"] .switch span:after { left:auto;right:3px; }
 [dir="rtl"] .switch input:checked+span:after { transform:translateX(-16px); }
 [dir="rtl"] .steps { padding-left:0;padding-right:17px; }
@@ -27,11 +25,12 @@
 [dir="rtl"] .queue-heading h2 span { margin-left:0;margin-right:6px; }
 [dir="rtl"] .setup-card ol { padding-left:0;padding-right:16px; }
 [dir="rtl"] .tool-row small { margin-left:0;margin-right:4px; }
-[dir="rtl"] .setting .btn.icon-only.help { margin-left:0;margin-right:6px; }
 /* The closed "More settings" arrow points the way the text reads; the back arrow points to the right. */
 [dir="rtl"] .settings-more>summary .ic { transform:rotate(90deg); }
 [dir="rtl"] .settings-more[open]>summary .ic { transform:none; }
 [dir="rtl"] svg:has(> use[href="#i-back"]) { transform:scaleX(-1); }
+[dir="rtl"] #history-next svg { transform:none; }
+[dir="rtl"] :is(.history-size,.history-date) { direction:ltr;unicode-bidi:isolate;text-align:end; }
 /* Sizes, speeds and times ("8 MB / 64.6 MB", "~2 min") read in their own order, never reordered by the right-to-left line around them. */
 [dir="rtl"] :is(.compact-cell,.dn-text,.dn-pct,.job-meta,.job-remaining) { unicode-bidi:plaintext; }
 /* Paths, links and file names keep their own left-to-right order inside right-to-left text. */

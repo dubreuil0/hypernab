@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-scheme="dark" data-accent="green" data-text-size="normal">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hypernab</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/rtl.css"><link rel="stylesheet" href="/tray.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hypernab</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/rtl.css"><link rel="stylesheet" href="/ds.css"><link rel="stylesheet" href="/tray.css"></head>
 <body>
   <svg class="sprite" aria-hidden="true">
     <symbol id="i-pause" viewBox="0 0 24 24"><rect class="solid" x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect class="solid" x="13.9" y="5" width="3.6" height="14" rx="1.2"/></symbol>
@@ -8,14 +8,23 @@
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
     <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.3 6.7M4 5v6h6"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   </svg>
   <main class="tray-body">
-    <header class="tray-head"><img src="/icon.svg" alt=""><strong>Hypernab</strong><button class="btn icon-only ghost" id="tray-open" title="Open the main window" aria-label="Open the main window" data-i18n-title="app.tray.openMain" data-i18n-aria="app.tray.openMain"><svg class="ic"><use href="#i-open"/></svg></button><button class="btn icon-only ghost" id="tray-close" title="Close the panel (Esc)" aria-label="Close the panel" data-i18n-title="app.tray.closeTitle" data-i18n-aria="app.tray.close"><svg class="ic"><use href="#i-x"/></svg></button></header>
+    <header class="tray-head"><img src="/icon.svg" alt=""><strong>Hypernab</strong>
+      <button class="btn icon-only ghost" id="tray-pause" title="Pause all" aria-label="Pause all" data-i18n-title="app.pauseAll" data-i18n-aria="app.pauseAll" disabled><svg class="ic"><use href="#i-pause"/></svg></button>
+      <button class="btn icon-only ghost" id="tray-resume" title="Resume all" aria-label="Resume all" data-i18n-title="app.resumeAll" data-i18n-aria="app.resumeAll" disabled><svg class="ic"><use href="#i-play"/></svg></button>
+      <button class="btn icon-only ghost" id="tray-open" title="Open the main window" aria-label="Open the main window" data-i18n-title="app.tray.openMain" data-i18n-aria="app.tray.openMain"><svg class="ic"><use href="#i-open"/></svg></button>
+      <button class="btn icon-only ghost" id="tray-close" title="Close the panel (Esc)" aria-label="Close the panel" data-i18n-title="app.tray.closeTitle" data-i18n-aria="app.tray.close"><svg class="ic"><use href="#i-x"/></svg></button></header>
     <section class="tray-summary" aria-label="Transfer summary" data-i18n-aria="app.tray.summary"><span class="hint" data-i18n="app.totalSpeed">Total speed</span><strong id="tray-speed">—</strong><p class="hint" id="tray-counts" data-i18n="app.tray.connecting">Connecting…</p></section>
-    <div class="tray-actions"><button class="btn" id="tray-pause" disabled><svg class="ic"><use href="#i-pause"/></svg><span data-i18n="app.pauseAll">Pause all</span></button><button class="btn" id="tray-resume" disabled><svg class="ic"><use href="#i-play"/></svg><span data-i18n="app.resumeAll">Resume all</span></button></div>
+    <div class="queue-limit-field tray-limit" role="group" aria-labelledby="queue-limit-label" title="The most downloads that run at the same time. Untick it to run them all at once." data-i18n-title="app.concurrent.hint">
+      <label class="hd-toggle"><input type="checkbox" class="hd-check" id="queue-limit-on" disabled><span id="queue-limit-label" data-i18n="app.concurrent">At the same time</span></label>
+      <span class="queue-limit-num" id="queue-limit-num"><button type="button" class="hd-icon-btn" id="queue-limit-down" title="One fewer at the same time" aria-label="One fewer at the same time" data-i18n-title="app.concurrent.less" data-i18n-aria="app.concurrent.less" disabled><svg class="ic sm"><use href="#i-minus"/></svg></button><input class="hd-input" id="queue-limit-count" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="6" aria-label="Number of downloads at the same time" data-i18n-aria="app.concurrent.count" disabled><button type="button" class="hd-icon-btn" id="queue-limit-up" title="One more at the same time" aria-label="One more at the same time" data-i18n-title="app.concurrent.more" data-i18n-aria="app.concurrent.more" disabled><svg class="ic sm"><use href="#i-plus"/></svg></button></span>
+    </div>
     <section id="tray-rows" aria-label="Downloads" data-i18n-aria="app.downloads"></section>
     <footer><p id="tray-extra" class="hint"></p><div class="tray-status-row"><p id="tray-status" class="hint" role="status" aria-live="polite"></p><button class="btn icon-only ghost" id="tray-refresh" title="Refresh the state" aria-label="Refresh the state" data-i18n-title="app.tray.refresh" data-i18n-aria="app.tray.refresh"><svg class="ic"><use href="#i-refresh"/></svg></button></div></footer>
   </main>
-  <script src="/strings.js"></script><script src="/lang-load.js"></script><script src="/ui-language.js"></script><script src="/tray.js"></script>
+  <script src="/strings.js"></script><script src="/lang-load.js"></script><script src="/ui-language.js"></script><script type="module" src="/tray.js"></script>
 </body>
 </html>

@@ -114,12 +114,6 @@ html:is([data-appearance="compact"],[data-appearance="dense"]) .job>.progress { 
 html:is([data-appearance="compact"],[data-appearance="dense"]) .foot-hint { margin:8px;font-size:.85rem; }
 html:is([data-appearance="compact"],[data-appearance="dense"]) .empty { padding:24px 16px; }
 html:is([data-appearance="compact"],[data-appearance="dense"]) .settings-head { margin-bottom:12px;gap:10px; }
-html:is([data-appearance="compact"],[data-appearance="dense"]) .settings-layout { gap:16px; }
-html:is([data-appearance="compact"],[data-appearance="dense"]) .settings-nav a { padding:7px 8px;border-radius:5px; }
-html:is([data-appearance="compact"],[data-appearance="dense"]) .group { padding:14px;margin-bottom:12px;border-radius:6px; }
-html:is([data-appearance="compact"],[data-appearance="dense"]) .setting { padding:12px 0;gap:14px; }
-html:is([data-appearance="compact"],[data-appearance="dense"]) .hint { line-height:1.5; }
-html:is([data-appearance="compact"],[data-appearance="dense"]) .unit-input>span { top:7px; }
 @media(max-width:1020px) {
   html:is([data-appearance="compact"],[data-appearance="dense"]) .job-columns { display:none; }
   html:is([data-appearance="compact"],[data-appearance="dense"]) :is(#jobs,.job-columns) { min-width:0; }

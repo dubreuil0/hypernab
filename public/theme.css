@@ -32,33 +32,85 @@ html[data-appearance="dense"] .job { content-visibility:auto;contain-intrinsic-s
 .playlist-name { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 #view-history { min-width:0; }
 html:is([data-appearance="compact"],[data-appearance="dense"]) #view-history { flex:1;min-height:0;overflow:auto; }
-.history-toolbar { display:flex;gap:8px;flex-wrap:wrap;margin:14px 0; }
-.history-toolbar input { flex:1;min-width:120px; }
-.history-row { display:flex;align-items:center;gap:12px;padding:10px 12px;margin-bottom:4px;background:var(--panel);border-radius:8px;content-visibility:auto;contain-intrinsic-size:auto 80px; }
-.history-info { flex:1;min-width:0; }
-.history-name { display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
-.history-path { overflow-wrap:anywhere; }
-.history-row .hint { margin:4px 0 0; }
-.history-actions,.history-pager { display:flex;gap:4px;flex:none; }
-.history-pager { justify-content:flex-end;margin:12px 0; }
+/* History: one line per entry (name, size, date, site, actions) in the same dense language as the list; the search runs while you type. */
+.history-toolbar { display:flex;align-items:center;gap:.6em;margin:.6em 0; }
+.history-toolbar .settings-search { flex:1;min-width:0; }
+#view-history>.hint { margin:.2em 0 0; }
+#history-status { margin:.2em 0 .5em; }
+.history-columns,.history-row { display:grid;grid-template-columns:minmax(0,1fr) 6.5em 9.5em 11em 4.4em;align-items:center;column-gap:.9em; }
+.history-columns { padding:.2em .7em;color:var(--muted);border-block-end:1px solid var(--border);margin-block-end:3px; }
+.history-columns>* { font-size:.9rem; }
+.history-row { min-height:2.3em;padding:.1em .7em;margin-bottom:2px;background:var(--panel);border-radius:5px;content-visibility:auto;contain-intrinsic-size:auto 30px; }
+.history-name { overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600; }
+.history-size,.history-date,.history-host { overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted);font-size:.95rem; }
+.history-size,.history-date { font-variant-numeric:tabular-nums; }
+.history-actions { display:flex;justify-content:flex-end;gap:2px;flex:none; }
+.history-actions .btn.icon-only { width:26px;height:26px;min-height:26px;padding:4px; }
+.history-actions .ic { width:16px;height:16px; }
+.history-pager { display:flex;justify-content:flex-end;gap:6px;margin:10px 0; }
+#history-next svg { transform:scaleX(-1); }
+@media (max-width:900px) {
+  .history-columns,.history-row { grid-template-columns:minmax(0,1fr) 6em 9em 4.4em; }
+  .history-host,.history-columns>:nth-child(4) { display:none; }
+}
+@media (max-width:620px) {
+  .history-columns,.history-row { grid-template-columns:minmax(0,1fr) 5.5em 4.4em; column-gap:.6em; }
+  .history-date,.history-columns>:nth-child(3) { display:none; }
+}
 
-/* Settings page: one tight row per setting. The explanation of a setting hides behind a small "?" button (settings help in advanced.js),
-   rarely used settings sit in the closed "More settings" block, and a wide window shows two columns. Flat colours only, no blur or shadow. */
-.setting { padding:11px 0;gap:16px; }
-.setting.has-help .hint { display:none;margin-top:4px; }
-.setting.has-help.hint-open .hint { display:block; }
-.setting .update-result { margin:4px 0 0;font-size:12px;color:var(--muted); }
-.setting .update-result.error { color:var(--danger); }
-.setting .update-start { font-size:12px;color:var(--muted);margin-inline-end:8px; }
-.setting-control:has(.update-start) { display:flex;align-items:center;gap:8px; }
-.setting .btn.icon-only.help { width:22px;height:22px;padding:3px;margin-left:6px;vertical-align:middle;border-radius:50%; }
-.setting .btn.icon-only.help .ic { width:14px;height:14px; }
-.setting .btn.icon-only.help[aria-expanded="true"] { color:var(--accent); }
-.group { padding:6px 18px 8px;margin-bottom:14px; }
-.group>h2, .group-head>h2 { margin:10px 0 2px; }
-.group-head { display:flex;align-items:center;justify-content:space-between;gap:12px; }
-.group-head .btn { margin-top:6px; }
+/* Settings page (0.22): one column, at most ~52em wide, with the search box and the section list on the side. A row is the name with its
+   explanation under it on one side and a control of one fixed width on the other. Flat colours only: no blur, no shadow, no animation.
+   Logical properties only, so right-to-left languages mirror by themselves. */
+[data-filtered] { display:none!important; }
+#view-settings { --ctl:17.5em; }
+#view-settings .settings-layout { display:grid;grid-template-columns:14.5em minmax(0,52em);justify-content:center;gap:0 2.2em;align-items:start; }
+#view-settings .settings-side { position:sticky;inset-block-start:.4em;display:flex;flex-direction:column;gap:.8em;padding-block-end:1em; }
+.settings-search { position:relative; }
+.settings-search>.ic { position:absolute;inset-inline-start:.75em;inset-block-start:50%;margin-block-start:-8px;color:var(--muted);pointer-events:none;z-index:1; }
+.settings-search .hd-input { padding-inline-start:2.4em;font-size:1rem; }
+#view-settings .settings-nav { position:static;display:flex;flex-direction:column;gap:2px; }
+#view-settings .settings-nav a { padding:.55em .7em;border-radius:.5em;gap:.7em;color:var(--muted);font-size:1rem; }
+#view-settings .settings-nav a:hover { background:var(--panel);color:var(--text); }
+#view-settings .settings-nav a.active { background:var(--accent-soft);color:var(--accent); }
+#view-settings .settings-nav a .ic { width:1.25em;height:1.25em; }
+#view-settings .group { padding:.3em 1.2em .5em;margin-block-end:1em;border-radius:.7em;scroll-margin-block-start:.6em; }
+#view-settings .group-head { display:flex;align-items:center;justify-content:space-between;gap:.8em;padding-block:.7em .3em; }
+#view-settings .group-head>h2 { margin:0; }
+#view-settings .group-head .btn { margin:0; }
+#view-settings .setting { display:grid;grid-template-columns:minmax(0,1fr) var(--ctl);align-items:center;column-gap:1.4em;row-gap:.5em;padding:.8em 0;border-block-end:1px solid var(--border); }
+#view-settings .setting:last-child { border-block-end:0;padding-block-end:.8em; }
+#view-settings .setting>div:first-child { min-width:0; }
+#view-settings .setting .hint { margin:.25em 0 0;line-height:1.5; }
+#view-settings .setting.has-help .hint { display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; }
+#view-settings .setting.has-help.hint-open .hint { display:block; }
+#view-settings .setting .btn.icon-only.help { width:1.6em;height:1.6em;padding:.2em;margin-inline-start:.4em;vertical-align:middle;border-radius:50%; }
+#view-settings .setting .btn.icon-only.help .ic { width:1em;height:1em; }
+#view-settings .setting .btn.icon-only.help[aria-expanded="true"] { color:var(--accent); }
+#view-settings .setting-control { display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:.5em;width:var(--ctl);max-width:100%;min-width:0; }
+#view-settings .setting-control .hd-select { width:100%;max-width:100%; }
+#view-settings .setting-control .hd-switch { width:2.5em;height:1.4em;flex:none; }
+#view-settings .setting-control .toolbar { justify-content:flex-end; }
+#view-settings .setting.wide { grid-template-columns:minmax(0,1fr); }
+#view-settings .setting.wide>.setting-control { width:100%; }
+#view-settings .setting-note { grid-column:1/-1;margin:0;font-size:.95rem;color:var(--danger); }
+#view-settings .setting .update-result { margin:.4em 0 0;font-size:.92rem;color:var(--muted); }
+#view-settings .setting .update-result.error { color:var(--danger); }
+#view-settings .about { margin-block-start:.8em; }
+/* Download folder: the path on one line (monospace, cut with an ellipsis, the whole path in the tooltip) and its three buttons. */
+#view-settings .dir-control { gap:.5em;flex-wrap:nowrap; }
+#view-settings .path-box { flex:1;min-width:0;margin:0;padding:.5em .75em;border:1px solid var(--border-strong);border-radius:.6em;background:var(--field);color:var(--text);font-family:Consolas,monospace;font-size:.95em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal; }
+#view-settings .dir-edit { flex:1;min-width:0;max-width:none; }
+#view-settings .dir-edit .hd-input { width:100%; }
+#view-settings .dir-control .toolbar { flex:none;flex-wrap:nowrap; }
+/* Speed limit: - number + and the unit; the schedule: the date and time field and its switch. */
+#view-settings .speed-control .hd-input { flex:1;min-width:0;width:auto;padding:0 .3em;text-align:center;font-variant-numeric:tabular-nums; }
+#view-settings .speed-control .hd-icon-btn { width:2.3em;height:2.3em; }
+#view-settings .speed-control .hd-select { width:6.4em;flex:none; }
+#view-settings #schedule-row { --ctl:21em; }
+#schedule-at { flex:1;min-width:0;display:flex;justify-content:flex-end; }
+#view-settings .setting-control .hd-select.hd-native { min-width:0; }
 #language-settings { display:contents; }
+.settings-empty { padding:2.4em 0;text-align:center;color:var(--muted); }
 .settings-more { margin-top:4px;border-top:1px solid var(--border); }
 .settings-more>summary { display:flex;align-items:center;gap:8px;width:auto;padding:11px 0;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;list-style:none; }
 .settings-more>summary::-webkit-details-marker { display:none; }
@@ -67,16 +119,30 @@ html:is([data-appearance="compact"],[data-appearance="dense"]) #view-history { f
 .settings-more[open]>summary .ic { transform:none; }
 .settings-more>summary:hover { color:var(--accent); }
 .more-body>.setting:last-child { border-bottom:0; }
-html:is([data-appearance="compact"],[data-appearance="dense"]) .setting { padding:7px 0;gap:12px; }
-html:is([data-appearance="compact"],[data-appearance="dense"]) .group { padding:4px 14px 6px;margin-bottom:10px; }
 html:is([data-appearance="compact"],[data-appearance="dense"]) .settings-more>summary { padding:8px 0; }
-@media (min-width:1180px) {
-  .group, .more-body { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:36px; }
-  .group>h2, .group>.group-head, .group>details, .group>p, .setting.wide { grid-column:1/-1; }
-  .group .setting-control .hd-select, .more-body .setting-control .hd-select { width:15em; }
+/* The browser extension row: its two store buttons take what they need. */
+#ext-row { grid-template-columns:minmax(0,1fr) auto!important; }
+#view-settings #ext-row .setting-control { width:auto;flex-wrap:wrap; }
+@media (max-width:900px) {
+  #view-settings .settings-layout { grid-template-columns:minmax(0,1fr);gap:.8em; }
+  #view-settings .settings-side { position:static; }
+  #view-settings .settings-nav { flex-direction:row;flex-wrap:wrap; }
+  #view-settings .settings-nav a { padding:.45em .6em; }
+}
+/* A narrow window: the name goes above its control (a switch stays beside its name). */
+@media (max-width:720px) {
+  #view-settings .setting { grid-template-columns:minmax(0,1fr);align-items:start; }
+  #view-settings .setting:has(>.setting-control>.hd-switch:only-child) { grid-template-columns:minmax(0,1fr) auto;align-items:center; }
+  #view-settings .setting-control { width:100%;justify-content:flex-start; }
+  #view-settings .setting-control:has(>.hd-switch:only-child) { width:auto; }
+  #view-settings .setting-control .toolbar { justify-content:flex-start; }
+  #view-settings #ext-row { grid-template-columns:minmax(0,1fr)!important; }
+  #view-settings #schedule-row { --ctl:100%; }
+  #schedule-at { justify-content:flex-start; }
+  #view-settings .dir-control { flex-wrap:wrap; }
+  #view-settings .group { padding-inline:.9em; }
 }
 /* The browser extension row at the top of Settings (one line) and the one-time window of a new install. */
-#s-extension>.setting, #s-extension>details { grid-column:1/-1; }
 #s-extension:has(#ext-problem[hidden]) #ext-row { border-bottom:0; }
 #ext-row .badge { margin-inline-start:6px;vertical-align:middle; }
 #ext-row .setting-control { display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px; }

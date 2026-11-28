@@ -222,6 +222,149 @@
     };
   }
 
+  // ---- Date and time field. The pure rules (layout per language, typing, arrow keys, validation) are kept apart from the DOM so they can be tested. ----
+  const BIDI = /[‎‏؜‪-‮⁦-⁩]/g;
+  const pad = (n, size = 2) => String(n).padStart(size, '0');
+  const daysIn = (year, month) => new Date(year, month, 0).getDate(); // month 1-12
+  const dtMax = { month: 12, day: 31, hour: 23, minute: 59, year: 9999 };
+  /** How a language writes a date and time: [{ type: 'day'|'month'|'year'|'hour'|'minute'|'dayPeriod'|'literal', text? }], 12-hour clock or not, and the AM / PM words. */
+  function dtLayout(locale) {
+    const options = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' };
+    let format;
+    try { format = new Intl.DateTimeFormat(`${locale || 'en'}-u-nu-latn`, options); } catch { format = new Intl.DateTimeFormat('en', options); }
+    const hour12 = Boolean(format.resolvedOptions().hour12);
+    const parts = format.formatToParts(new Date(2026, 10, 28, 23, 30)).filter(p => ['literal', 'day', 'month', 'year', 'hour', 'minute', 'dayPeriod'].includes(p.type))
+      .map(p => p.type === 'literal' ? { type: 'literal', text: p.value.replace(BIDI, '') } : { type: p.type });
+    const period = hour => format.formatToParts(new Date(2026, 10, 28, hour, 30)).find(p => p.type === 'dayPeriod')?.value.replace(BIDI, '') || (hour < 12 ? 'AM' : 'PM');
+    if (hour12 && !parts.some(p => p.type === 'dayPeriod')) parts.push({ type: 'literal', text: ' ' }, { type: 'dayPeriod' });
+    return { parts, hour12, periods: { am: period(1), pm: period(13) } };
+  }
+  const dtFromMs = ms => { if (!Number.isFinite(ms)) return { year: null, month: null, day: null, hour: null, minute: null }; const d = new Date(ms); return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hour: d.getHours(), minute: d.getMinutes() }; };
+  /** Local time in ms, or NaN when a part is missing or the date does not exist (31 February, a clock hour skipped by daylight saving). */
+  function dtToMs(f) {
+    if (!f || ['year', 'month', 'day', 'hour', 'minute'].some(k => !Number.isInteger(f[k]))) return NaN;
+    if (f.year < 1970 || f.year > 9999 || f.month < 1 || f.month > 12 || f.day < 1 || f.day > daysIn(f.year, f.month) || f.hour < 0 || f.hour > 23 || f.minute < 0 || f.minute > 59) return NaN;
+    const d = new Date(f.year, f.month - 1, f.day, f.hour, f.minute);
+    return d.getFullYear() === f.year && d.getMonth() + 1 === f.month && d.getDate() === f.day && d.getHours() === f.hour && d.getMinutes() === f.minute ? d.getTime() : NaN;
+  }
+  /** One arrow press on a part: wraps month, day, hour and minute; an empty part starts from `ref` (the current time). */
+  function dtAdjust(f, type, delta, ref = dtFromMs(Date.now())) {
+    const next = { ...f }, wrap = (v, lo, hi) => ((v - lo) % (hi - lo + 1) + (hi - lo + 1)) % (hi - lo + 1) + lo;
+    if (next[type] == null) { next[type] = ref[type]; return next; } // the first press on an empty part shows the current value
+    if (type === 'year') next.year = Math.min(9999, Math.max(1970, next.year + delta));
+    else if (type === 'month') next.month = wrap(next.month + delta, 1, 12);
+    else if (type === 'day') next.day = wrap(next.day + delta, 1, daysIn(next.year ?? ref.year, next.month ?? ref.month));
+    else if (type === 'hour') next.hour = wrap(next.hour + delta, 0, 23);
+    else if (type === 'minute') next.minute = wrap(next.minute + delta, 0, 59);
+    if (next.day != null && next.month != null && next.year != null) next.day = Math.min(next.day, daysIn(next.year, next.month));
+    return next;
+  }
+  /** One typed digit. Returns { fields, buffer, advance }: `buffer` keeps the digits typed so far in this part, `advance` says the part is complete. */
+  function dtType(f, type, buffer, ch, hour12 = false, ref = dtFromMs(Date.now())) {
+    if (!/^\d$/.test(ch)) return { fields: f, buffer, advance: false };
+    const size = type === 'year' ? 4 : 2;
+    const max = type === 'day' ? daysIn(f.year ?? ref.year, f.month ?? ref.month) : type === 'hour' && hour12 ? 12 : dtMax[type];
+    let text = buffer + ch;
+    if (type !== 'year' && Number(text) > max) text = ch; // 2+ digits that cannot be a value: start again with this digit
+    const value = Number(text), next = { ...f };
+    const zeroOk = type === 'minute' || (type === 'hour' && !hour12);
+    const done = text.length >= size || (type !== 'year' && value * 10 > max && value > 0);
+    if (type === 'year') next.year = value;
+    else if (value === 0 && !zeroOk) return { fields: f, buffer: text, advance: false }; // "0" waits for the second digit
+    else if (type === 'hour' && hour12) next.hour = (value % 12) + (f.hour != null && f.hour >= 12 ? 12 : 0);
+    else next[type] = value;
+    if (next.day != null && next.month != null && next.year != null) next.day = Math.min(next.day, daysIn(next.year, next.month));
+    return { fields: next, buffer: done ? '' : text, advance: done };
+  }
+  /** AM / PM: switches the hour by 12 (an empty hour becomes 12 AM / 12 PM). */
+  const dtPeriod = (f, pm) => ({ ...f, hour: f.hour == null ? (pm ? 12 : 0) : (f.hour % 12) + (pm ? 12 : 0) });
+  /** 'ok', or why it is not: 'incomplete', 'invalid' (no such date) or 'past' (not later than `now`). */
+  function dtCheck(f, now = Date.now()) {
+    if (['year', 'month', 'day', 'hour', 'minute'].some(k => f[k] == null)) return 'incomplete';
+    const ms = dtToMs(f);
+    return Number.isNaN(ms) ? 'invalid' : ms <= now ? 'past' : 'ok';
+  }
+  /** What a part shows: two digits (four for the year), the 12-hour clock where the language uses it, a dash pair while empty. */
+  function dtText(f, type, hour12 = false, periods = { am: 'AM', pm: 'PM' }) {
+    if (type === 'dayPeriod') return f.hour == null ? '––' : f.hour >= 12 ? periods.pm : periods.am;
+    const v = f[type];
+    if (v == null) return type === 'year' ? '––––' : '––';
+    if (type === 'year') return pad(v, 4);
+    if (type === 'hour' && hour12) return pad(v % 12 || 12);
+    return pad(v);
+  }
+
+  /**
+   * The date + time field. A row of parts (day, month, year, hour, minute, AM/PM) in the order and with the signs of `locale`, each one a
+   * focusable spin button: type digits, Up/Down change the part, Left/Right (or typing a full part) move on, Backspace empties, Esc undoes.
+   * The value is saved when focus leaves the field or on Enter; a time that is not later than `min()` (default: now), an empty part or a
+   * date that does not exist is refused: onReject(reason), and the field goes back to the last accepted time.
+   * Options: { value (ms or null), locale, label, labels: { day, month, year, hour, minute, dayPeriod }, min, onChange(ms|null), onReject(reason, fields), id }.
+   */
+  function datetime(doc, { value = null, locale = 'en', label = '', labels = {}, min = () => Date.now(), onChange, onReject, id } = {}) {
+    let layout = dtLayout(locale), fields = dtFromMs(value), accepted = Number.isFinite(value) ? value : null, buffer = '', segments = [], disabled = false;
+    const root = el(doc, 'div', 'hd-datetime');
+    root.setAttribute('role', 'group'); if (label) root.setAttribute('aria-label', label); if (id) root.id = id;
+    const paint = () => {
+      for (const seg of segments) {
+        const type = seg.dataset.type, text = dtText(fields, type, layout.hour12, layout.periods);
+        seg.textContent = text; seg.toggleAttribute('data-empty', fields[type === 'dayPeriod' ? 'hour' : type] == null);
+        if (type === 'dayPeriod') { seg.setAttribute('aria-valuetext', text); continue; }
+        const v = fields[type]; if (v == null) { seg.removeAttribute('aria-valuenow'); seg.setAttribute('aria-valuetext', labels[type] || type); } else { seg.setAttribute('aria-valuenow', String(v)); seg.setAttribute('aria-valuetext', text); }
+      }
+    };
+    const build = () => {
+      root.replaceChildren(); segments = [];
+      for (const part of layout.parts) {
+        if (part.type === 'literal') { const lit = el(doc, 'span', 'hd-dt-lit', part.text); lit.setAttribute('aria-hidden', 'true'); root.append(lit); continue; }
+        const seg = el(doc, 'span', 'hd-dt-seg'); seg.dataset.type = part.type; seg.tabIndex = disabled ? -1 : 0; seg.setAttribute('role', 'spinbutton');
+        seg.setAttribute('aria-label', labels[part.type] || part.type);
+        if (part.type !== 'dayPeriod') { seg.setAttribute('aria-valuemin', String(part.type === 'year' ? 1970 : part.type === 'hour' ? 0 : part.type === 'minute' ? 0 : 1)); seg.setAttribute('aria-valuemax', String(dtMax[part.type])); }
+        seg.addEventListener('keydown', keydown); seg.addEventListener('focus', () => { buffer = ''; });
+        segments.push(seg); root.append(seg);
+      }
+      paint();
+    };
+    const focusSegment = (seg, step) => { const at = segments.indexOf(seg) + step; if (segments[at]) segments[at].focus(); };
+    const edit = next => { fields = next; root.removeAttribute('aria-invalid'); paint(); };
+    function keydown(event) {
+      if (disabled || event.altKey || event.ctrlKey || event.metaKey) return;
+      const seg = event.currentTarget, type = seg.dataset.type, key = event.key;
+      if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'PageUp' || key === 'PageDown') {
+        event.preventDefault(); buffer = '';
+        const sign = key === 'ArrowUp' || key === 'PageUp' ? 1 : -1, big = key.startsWith('Page') && type === 'minute' ? 10 : 1;
+        if (type === 'dayPeriod') edit(dtPeriod(fields, fields.hour == null ? sign > 0 : fields.hour < 12)); else edit(dtAdjust(fields, type, sign * big));
+      } else if (key === 'ArrowLeft' || key === 'ArrowRight') { event.preventDefault(); focusSegment(seg, key === 'ArrowRight' ? 1 : -1); }
+      else if (key === 'Backspace' || key === 'Delete') { event.preventDefault(); buffer = ''; edit({ ...fields, [type === 'dayPeriod' ? 'hour' : type]: null }); }
+      else if (key === 'Enter') { event.preventDefault(); commit(); }
+      else if (key === 'Escape') { if (JSON.stringify(fields) !== JSON.stringify(dtFromMs(accepted ?? NaN))) { event.preventDefault(); event.stopPropagation(); buffer = ''; edit(dtFromMs(accepted ?? NaN)); } }
+      else if (/^\d$/.test(key) && type !== 'dayPeriod') { event.preventDefault(); const r = dtType(fields, type, buffer, key, layout.hour12); buffer = r.buffer; edit(r.fields); if (r.advance) focusSegment(seg, 1); }
+      else if (type === 'dayPeriod' && key.length === 1) {
+        const first = c => c.toLocaleLowerCase(locale).charAt(0), k = key.toLocaleLowerCase(locale);
+        const pm = k === first(layout.periods.pm) ? true : k === first(layout.periods.am) ? false : k === 'p' ? true : k === 'a' ? false : null;
+        if (pm !== null) { event.preventDefault(); edit(dtPeriod(fields, pm)); }
+      }
+    }
+    function commit() {
+      buffer = '';
+      const same = JSON.stringify(fields) === JSON.stringify(dtFromMs(accepted ?? NaN));
+      if (same) return true;
+      if (['year', 'month', 'day', 'hour', 'minute'].every(k => fields[k] == null)) { accepted = null; onChange?.(null); return true; }
+      const state = dtCheck(fields, min());
+      if (state !== 'ok') { const bad = { ...fields }; root.setAttribute('aria-invalid', 'true'); onReject?.(state, bad); fields = dtFromMs(accepted ?? NaN); paint(); return false; }
+      accepted = dtToMs(fields); onChange?.(accepted); return true;
+    }
+    root.addEventListener('focusout', event => { if (!root.contains(event.relatedTarget)) commit(); });
+    build();
+    return {
+      el: root, commit, getValue: () => accepted, fields: () => ({ ...fields }),
+      setValue(next) { accepted = Number.isFinite(next) ? next : null; fields = dtFromMs(accepted ?? NaN); buffer = ''; root.removeAttribute('aria-invalid'); paint(); },
+      setLocale(next, nextLabels) { locale = next || 'en'; if (nextLabels) labels = nextLabels; layout = dtLayout(locale); build(); },
+      setDisabled(flag) { disabled = Boolean(flag); root.toggleAttribute('data-disabled', disabled); root.setAttribute('aria-disabled', String(disabled)); for (const s of segments) s.tabIndex = disabled ? -1 : 0; },
+      focus: () => segments[0]?.focus(),
+    };
+  }
+
   // ---- Theme tokens for places that have no theme.css (the extension's shadow root and windows). Kept equal to theme.css by a test. ----------
   const DARK = { '--bg': '#0e1113', '--panel': '#171c1f', '--raised': '#20272b', '--border': '#2b3439', '--text': '#edf2ee', '--muted': '#93a19f', '--danger': '#f29b91',
     '--accent-ink': '#142010', '--hover': '#2a3530', '--hover-2': '#2c373c', '--border-strong': '#46534e', '--faint': '#758581', '--field': '#101618', '--warn-text': '#e8b48c',
@@ -266,5 +409,5 @@
     return chip(doc, { code: info.code, text: info.name, sub: own ? info.own : '', tone });
   }
 
-  globalThis.HypernabDS = { languageInfo, languageOptions, languageChip, LANGUAGE_CODES, icon, ICONS, chip, badge, dot, toggle, select, tokens, listKey, moveIndex, typeahead, tables: { DARK, LIGHT, ACCENTS } };
+  globalThis.HypernabDS = { languageInfo, languageOptions, languageChip, LANGUAGE_CODES, icon, ICONS, chip, badge, dot, toggle, select, datetime, dateTime: { layout: dtLayout, fromMs: dtFromMs, toMs: dtToMs, adjust: dtAdjust, type: dtType, period: dtPeriod, check: dtCheck, text: dtText }, tokens, listKey, moveIndex, typeahead, tables: { DARK, LIGHT, ACCENTS } };
 })();

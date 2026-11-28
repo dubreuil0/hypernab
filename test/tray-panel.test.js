@@ -33,7 +33,7 @@ test('tray bounds stay inside work area on top/bottom/side taskbars and negative
 });
 
 function fixture() {
-  const windows = [], actions = []; let reads = 0, opened = 0;
+  const windows = [], actions = [], settings = []; let reads = 0, opened = 0;
   class Window extends EventEmitter {
     constructor(options) {
       super(); this.options = options; this.destroyed = false; this.visible = false;
@@ -48,10 +48,10 @@ function fixture() {
     destroy() { this.destroyed = true; this.visible = false; this.emit('closed'); }
   }
   const panel = new TrayPanel({ BrowserWindow: Window, screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1200, height: 800 } }) }, origin: 'http://127.0.0.1:1234',
-    onRefresh: async () => { reads++; }, onOpen: () => { opened++; }, onAction: async body => { actions.push(body); return { changed: 1 }; } });
+    onRefresh: async () => { reads++; }, onOpen: () => { opened++; }, onAction: async body => { actions.push(body); return { changed: 1 }; }, onSetting: async body => { settings.push(body); } });
   const event = () => ({ sender: panel.window.webContents, senderFrame: panel.window.webContents.mainFrame });
   const anchor = { x: 1100, y: 800, width: 20, height: 40 };
-  return { panel, windows, actions, event, anchor, reads: () => reads, opened: () => opened };
+  return { panel, windows, actions, settings, event, anchor, reads: () => reads, opened: () => opened };
 }
 
 test('panel is lazy, sandboxed, releases renderer on blur/escape/toggle and sends nothing while closed', async () => {
@@ -81,4 +81,24 @@ test('panel IPC admits only its own top frame, fixed commands and opaque ids; qu
   await f.panel.command(f.event(), 'pause', id); await f.panel.command(f.event(), 'resume-all');
   assert.deepEqual(f.actions, [{ action: 'pause', ids: [id] }, { action: 'resume', all: true }]);
   await f.panel.command(f.event(), 'open'); assert.equal(f.opened(), 1); assert.equal(f.panel.window, null);
+});
+
+test('the panel snapshot carries the percentage of each row and "At the same time" exactly as the engine reports it', () => {
+  const view = traySnapshot([{ status: 'running', speed: 10, progress: { percent: 41.6 } }, { status: 'paused', received: 50, total: 200 }, { status: 'queued' }, { status: 'running', progress: { percent: 400 } }], { queue: { limit: 3, limitCount: 3, speedLimitKiB: 5 } });
+  assert.deepEqual(view.rows.map(row => [row.status, row.percent]), [['running', 42], ['running', 100], ['queued', null], ['paused', 25]]);
+  assert.deepEqual(view.queue, { limit: 3, limitCount: 3 }, 'only the two numbers cross the bridge');
+  assert.deepEqual(traySnapshot([], { queue: { limit: 'all', limitCount: 8 } }).queue, { limit: 'all', limitCount: 8 });
+  assert.deepEqual(traySnapshot([], { queue: { limit: 'all' } }).queue, { limit: 'all', limitCount: 6 });
+  for (const bad of [undefined, null, { limit: 0 }, { limit: 21 }, { limit: '5' }, {}]) assert.equal(traySnapshot([], { queue: bad }).queue, null);
+});
+
+test('the panel may change only queueLimit or queueLimitCount, validated like the engine; nothing else passes', async () => {
+  const f = fixture(); await f.panel.toggle(f.anchor);
+  await f.panel.command(f.event(), 'queue-limit', { queueLimit: 'all' }); await f.panel.command(f.event(), 'queue-limit', { queueLimit: 4 }); await f.panel.command(f.event(), 'queue-limit', { queueLimitCount: 20 });
+  assert.deepEqual(f.settings, [{ queueLimit: 'all' }, { queueLimit: 4 }, { queueLimitCount: 20 }]);
+  assert.equal(f.reads(), 4, 'each change refreshes the panel');
+  for (const bad of [undefined, null, 5, 'all', [], {}, { queueLimit: 0 }, { queueLimit: 21 }, { queueLimit: '4' }, { queueLimit: 2.5 }, { queueLimitCount: 'all' }, { queueLimitCount: 0 }, { queueLimit: 3, queueLimitCount: 3 }, { speedLimitKiB: 1 }, { downloadDirectory: 'x' }, { theme: 'light' }]) await assert.rejects(f.panel.command(f.event(), 'queue-limit', bad), Error, JSON.stringify(bad));
+  assert.equal(f.settings.length, 3, 'a refused change reaches no setting');
+  await assert.rejects(f.panel.command({ sender: {}, senderFrame: {} }, 'queue-limit', { queueLimit: 'all' }), /panel/);
+  assert.equal(f.settings.length, 3);
 });

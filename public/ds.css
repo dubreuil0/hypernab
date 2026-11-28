@@ -74,3 +74,14 @@
 .hd-opt .hd-tick { width:1em;height:1em;flex:none;visibility:hidden;color:var(--accent,#b6f36b); }
 .hd-opt[aria-selected="true"] .hd-tick { visibility:visible; }
 .hd-empty { padding:.6em;color:var(--muted,#93a19f);font-size:.9em; }
+
+/* Date and time field (HypernabDS.datetime): the parts in the language's own order; the focused part is filled with the accent. Always left to right inside, like any number. */
+.hd-datetime { box-sizing:border-box;display:inline-flex;align-items:center;max-width:100%;min-height:2.4em;padding:0 .6em;border-radius:.6em;border:1px solid var(--border-strong,#46534e);background:var(--field,#101618);color:var(--text,#edf2ee);font:inherit;font-variant-numeric:tabular-nums;white-space:pre;direction:ltr;unicode-bidi:isolate; }
+.hd-datetime:hover { border-color:var(--accent-line,var(--faint,#758581)); }
+.hd-datetime:focus-within { outline:2px solid var(--accent,#b6f36b);outline-offset:2px; }
+.hd-datetime[aria-invalid="true"] { border-color:var(--danger,#f29b91); }
+.hd-datetime[data-disabled] { opacity:.5; }
+.hd-dt-seg { padding:.1em .15em;border-radius:.3em;cursor:text;outline:none; }
+.hd-dt-seg[data-empty] { color:var(--muted,#93a19f); }
+.hd-dt-seg:focus { background:var(--accent,#b6f36b);color:var(--accent-ink,#142010); }
+.hd-dt-lit { color:var(--muted,#93a19f); }

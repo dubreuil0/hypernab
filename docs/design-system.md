@@ -24,6 +24,7 @@ One set of controls for the app window, the on-page panel and the small extensio
 | `.hd-badge` (`HypernabDS.badge`) | State next to a name ("playing", "site default"). Tone `live` |
 | `.hd-dot` (`HypernabDS.dot`) | Status dot. Tones `live`, `warn`, `off` |
 | `.hd-input` | Text field |
+| `HypernabDS.datetime(doc, { value, locale, label, labels, min, onChange, onReject, id })` + `.hd-datetime`, `.hd-dt-seg` | Date + time field (new in 0.22.0). Parts in the order and with the signs of the language (`Intl`: Turkish `28.11.2026 23:30`, English `11/28/2026, 11:30 PM`; always drawn left to right, also in Arabic). Each part is a focusable spin button: type digits (a full part moves on), Up/Down change it (wraps; Page Up/Down is 10 minutes), Left/Right move, Backspace empties, Esc undoes, `A`/`P` set AM/PM. Saved (`onChange(ms\|null)`) on Enter or when focus leaves the field; a time not later than `min()` (default now), an empty part or a missing date is refused with `onReject('past'\|'incomplete'\|'invalid')` and the saved time comes back. Returns `{ el, getValue, setValue, setLocale, setDisabled, focus, commit }`. The pure rules are `HypernabDS.dateTime` (`layout fromMs toMs adjust type period check text`), tested in `test/settings-ui.test.js` |
 
 ## App window layouts
 
@@ -32,6 +33,15 @@ One set of controls for the app window, the on-page panel and the small extensio
 - **Dense:** one-line rows (~27 px), progress bar and % in the Size / progress column, the old second line (error, failed check, partial kept) behind the Status badge (tooltip; click or Enter opens the row's details), drag grip only on hover/focus, icon-only list toolbar with counts (`data-count`). Narrow windows hide Remaining, then Speed, then Size.
 - **Right-to-left:** numeric texts (size, speed, remaining, %) are isolated in `rtl.css` so they read left to right.
 - **"At the same time":** `.hd-check` + number field (1–20) with −/+ icon buttons; box off = all start, the number is remembered (`queueLimitCount`).
+
+## Settings page (0.22.0)
+
+One column (content about 52 em wide) with the search box and the section list on the left; the section being read is highlighted while you scroll (`.settings-nav a.active`). A row (`.setting`) is the name (`strong`) with its explanation (`.hint`, always visible; two lines and an "i" button when it is long) and a control of one fixed width (`--ctl`, 17.5 em) at the end. Under 720 px the name goes above the control. Every setting saves by itself ("Saved." in `#settings-saved`): there is no Save / Apply button. Speed limit: number + −/+ + KB/s or MB/s (`public/speed-limit.js`; the setting stays `speedLimitKiB`). Schedule: switch + `HypernabDS.datetime`. Search (`public/settings-search.js`): every word must be in the row's name or explanation in the window's language (case, accents and the Turkish dotted / dotless i ignored); a matching heading shows its section; Esc clears; Ctrl+F while Settings is open focuses it. Filtered rows carry `data-filtered`.
+
+## Tray panel and History (0.22.0)
+
+- **Tray panel** (`tray.html`, 360 × 480): compact header with Pause all / Resume all / Open / Close as icon buttons (tooltip + `aria-label`), total speed and counts, **"At the same time"** with the same ids and the same model as the main window (`public/queue-limit.js`, shared by `app.js` and `tray.js`; settings `queueLimit` `'all' | n` and `queueLimitCount`), and at most five one-line rows: name, thin bar + %, speed (or the state), pause / resume. The panel has no API access: the number goes through the bridge command `queue-limit` (only `queueLimit` or `queueLimitCount`, validated in `desktop/tray-panel.cjs`), and the snapshot carries `queue` and each row's `percent`.
+- **History** (`history-view.js`): one line per entry (name, size, date, site, play / folder icon buttons) under a small header; the search box is `.hd-input`, filters while you type (250 ms pause), Enter searches at once, Esc clears. Date: `Intl` in the window's language, Latin digits, 24-hour in right-to-left languages; the tooltip says finished or only added and the whole file path. Narrow windows hide the site, then the date. The history data and API are unchanged.
 
 ## Using it
 

@@ -110,7 +110,7 @@ try {
   await browserUntil(async () => (await call('/api/settings')).queue.limit === 2);
   await evaluate('document.querySelector("#queue-limit-on").click()');
   await browserUntil(async () => (await call('/api/settings')).queue.limit === 'all');
-  await evaluate('document.querySelector("#speed-limit-mb").value="0.5"; document.querySelector("#save-speed").click()');
+  await evaluate('document.querySelector("#speed-limit-value").value="0.5"; document.querySelector("#speed-limit-value").dispatchEvent(new Event("change"))');
   await browserUntil(async () => (await call('/api/settings')).speedLimitKiB === 512);
   await evaluate('document.querySelector("#url").value="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"; document.querySelector("#engine").value="direct"; document.querySelector("#download-form").requestSubmit()');
   await browserUntil(() => evaluate('!document.querySelector("#preview").hidden'), 30000);
