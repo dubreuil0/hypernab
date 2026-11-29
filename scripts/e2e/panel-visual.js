@@ -1,4 +1,4 @@
-﻿// Draws the real on-page panel (the shipped content scripts) in a real browser for a look at it: a page with a video-shaped box and a
+// Draws the real on-page panel (the shipped content scripts) in a real browser for a look at it: a page with a video-shaped box and a
 // stubbed extension answer (several sounds, several qualities), in the app's dark/light themes and accents. Saves screenshots only;
 // isolated temporary profile. Usage: node scripts/e2e/panel-visual.js [firefox] [chrome]
 import fs from 'node:fs';
@@ -29,12 +29,12 @@ const page = look => `<!doctype html><meta charset="utf-8"><body style="margin:0
 <script>
 window.browser = { runtime: { sendMessage: async m => m.type === 'hypernab:float' && m.action === 'inspect' ? ${JSON.stringify(result(look))} : { ok: true } } };
 </script>
-<script src="/strings.js"></script><script src="/ds.js"></script><script src="/panel-css.js"></script><script src="/content.js"></script>
+<script src="/strings.js"></script><script src="/ds.js"></script><script src="/panel-css.js"></script><script src="/pick.js"></script><script src="/content.js"></script>
 <script>setTimeout(() => document.getElementById('v').dispatchEvent(new Event('playing')), 300);</script>`;
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
-  const file = { '/strings.js': path.join(built, 'strings.js'), '/ds.js': path.join(built, 'ds.js'), '/panel-css.js': path.join(built, 'panel-css.js'), '/content.js': path.join(built, 'content.js') }[url.pathname];
+  const file = { '/strings.js': path.join(built, 'strings.js'), '/ds.js': path.join(built, 'ds.js'), '/panel-css.js': path.join(built, 'panel-css.js'), '/pick.js': path.join(built, 'pick.js'), '/content.js': path.join(built, 'content.js') }[url.pathname];
   if (file) { res.setHeader('content-type', 'text/javascript'); res.end(fs.readFileSync(file)); return; }
   const [theme, accent] = (url.searchParams.get('look') || 'dark-green').split('-');
   res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(page({ theme, accent }));
@@ -53,7 +53,7 @@ async function run(name, launch, scheme) {
       await sleep(1200);
       await browser.click(tab, 692, 119); await sleep(700);           // the button
       await browser.screenshot(tab, path.join(shots, `panel-${name}-${theme}-${accent}.png`));
-      await browser.click(tab, 590, 261); await sleep(400);           // the sound list
+      await browser.click(tab, 590, 226); await sleep(400);           // the sound list
       await browser.screenshot(tab, path.join(shots, `panel-${name}-${theme}-${accent}-sound.png`));
       console.log(`OK   [${name}] ${theme}/${accent}`);
       await browser.closeTab(tab);

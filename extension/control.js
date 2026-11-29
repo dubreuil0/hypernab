@@ -20,7 +20,7 @@
     try {
       await api.action.setTitle({ title: notice ? T(NOTICES[notice.kind].title, notice) : T(control.on ? 'ctl.title.on' : 'ctl.title.off') });
       // Off is seen at a glance: the icon turns grey and faded with a red slash across it (icons/icon-off-*.png). On: the normal icon.
-      await api.action.setIcon({ path: control.on ? { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' } : { 16: 'icons/icon-off-16.png', 32: 'icons/icon-off-32.png' } });
+      await api.action.setIcon({ path: control.on ? { 16: 'icons/icon-16.png', 20: 'icons/icon-20.png', 24: 'icons/icon-24.png', 32: 'icons/icon-32.png', 40: 'icons/icon-40.png', 48: 'icons/icon-48.png' } : { 16: 'icons/icon-off-16.png', 20: 'icons/icon-off-20.png', 24: 'icons/icon-off-24.png', 32: 'icons/icon-off-32.png', 40: 'icons/icon-off-40.png', 48: 'icons/icon-off-48.png' } });
       await api.action.setBadgeText({ text: notice ? NOTICES[notice.kind].badge : '' });
       if (notice) { try { await api.action.setBadgeBackgroundColor({ color: NOTICES[notice.kind].color }); } catch { /* no colour: the mark is still there */ } }
       if (!control.on) { // a count of captured items left on a tab belongs to the time capture was on

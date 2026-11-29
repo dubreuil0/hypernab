@@ -60,7 +60,7 @@ async function run(name, launch) {
     await store({ captureEnabled: false });
     check(name, 'switching capture off (the toolbar click\'s stored value) removes the button at once', await until(async () => (await overlays()) === 0, 8000));
     check(name, 'the toolbar tooltip says capture is off', await until(async () => /kapalı|off/i.test(await browser.eval(options, `${api}.action.getTitle({}).then(t => t || '')`)), 6000));
-    const iconError = await browser.eval(options, `${api}.action.setIcon({ path: { 16: 'icons/icon-off-16.png', 32: 'icons/icon-off-32.png' } }).then(() => '', e => String(e && e.message || e))`);
+    const iconError = await browser.eval(options, `${api}.action.setIcon({ path: { 16: 'icons/icon-off-16.png', 20: 'icons/icon-off-20.png', 24: 'icons/icon-off-24.png', 32: 'icons/icon-off-32.png', 40: 'icons/icon-off-40.png', 48: 'icons/icon-off-48.png' } }).then(() => '', e => String(e && e.message || e))`);
     check(name, 'the grey slashed icon files ship in the package and the browser accepts them', iconError === '', iconError);
     await browser.navigate(tab, page); await sleep(6000);
     check(name, 'after a reload it stays away while capture is off', (await overlays()) === 0);

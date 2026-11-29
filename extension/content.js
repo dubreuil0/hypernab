@@ -2,6 +2,7 @@
 (() => {
   const api = globalThis.browser ?? globalThis.chrome;
   const DS = globalThis.HypernabDS, T = (key, vars) => globalThis.HypernabText.t(key, vars); // shared design system and texts (strings.js, ds.js)
+  const Pick = globalThis.HypernabPick; // which video gets the button, and how long a vanished one keeps it (pick.js)
   const retexts = new Set(); // every drawn button writes its words again when the language changes (a further language arrives a moment after the page)
   globalThis.HypernabText.follow?.(api, () => { for (const again of retexts) again(); }); // the panel speaks the app's language
   const videos = new WeakSet();
@@ -77,6 +78,13 @@
     // use the space to its right, and only as a last resort the inside corner. The user can drag it anywhere on the page:
     // that shift lives in this variable only (never stored; gone on reload) and follows the video while scrolling.
     let offset = { x: 0, y: 0 }, timer = null, drag = null, moved = false, removed = false;
+    // The target may vanish (the page removes or hides it). The button then stays in its last spot for a few seconds, and never goes while
+    // the pointer or the keyboard is on it, a drag is going on or the panel is open (pick.js has the rule).
+    let hovered = false, focused = false, retired = false, lastRect = null;
+    const lost = { lostAt: 0 };
+    const busy = () => hovered || focused || Boolean(drag) || !panel.hidden;
+    bar.addEventListener('pointerenter', () => { hovered = true; }); bar.addEventListener('pointerleave', () => { hovered = false; });
+    bar.addEventListener('focusin', () => { focused = true; }); bar.addEventListener('focusout', () => { focused = false; });
     // A click inside an embedded player frame never reaches this window; the frame tells us (hypernab:outside) and we close here too.
     const closer = () => { if (!panel.hidden) closePanel(); };
     closers.add(closer);
@@ -90,7 +98,10 @@
     let mode = null;
     const place = () => {
       panel.dir = toast.dir = hint.dir = globalThis.HypernabText.dir?.() || 'ltr';
-      const rect = getRect();
+      const now = getRect();
+      const alive = !retired && Boolean(now) && now.width > 0 && now.height > 0;
+      if (Pick.grace(lost, alive, busy(), Date.now()) === 'remove') { remove('gone'); return; }
+      const rect = alive ? (lastRect = now) : lastRect;
       if (!rect) { remove('gone'); return; }
       // Full screen (the video, its player or the whole page): nothing of ours is drawn over the picture; it comes back on leaving.
       if (fullscreen()) { host.style.display = 'none'; return; }
@@ -108,20 +119,20 @@
       }
       let left = mode === 'above' ? rect.right - w : mode === 'side' ? rect.right + gap : rect.right - w - 8;
       let top = mode === 'above' ? rect.top - h - gap : mode === 'side' ? rect.top : rect.top + 8;
-      left = Math.min(Math.max(4, left + offset.x), Math.max(4, width - w - 4)); // sideways stays inside the window
-      top += offset.y;
+      left = Math.round(Math.min(Math.max(4, left + offset.x), Math.max(4, width - w - 4))); // sideways stays inside the window; whole pixels keep the text and icons sharp
+      top = Math.round(top + offset.y);
       // Instead of sliding out with the video's top edge, the button sticks to the top of the window while the video is still
       // visible, and disappears only once little of the video is left (it reappears in its own spot when scrolling back).
       if (top < 4) top = 4;
       if (top >= height) { bar.style.display = 'none'; panel.style.visibility = toast.style.visibility = 'hidden'; return; }
       bar.style.left = `${left}px`; bar.style.top = `${top}px`;
-      if (!toast.hidden) { toast.style.left = `${Math.max(4, left + w - (toast.offsetWidth || 110))}px`; toast.style.top = `${top + h + 4}px`; }
+      if (!toast.hidden) { toast.style.left = `${Math.round(Math.max(4, left + w - (toast.offsetWidth || 110)))}px`; toast.style.top = `${Math.round(top + h + 4)}px`; }
       if (!panel.hidden) { // the panel hangs under the button, right edges aligned; above it when the window has no room below
         const pw = panel.offsetWidth || 320, ph = panel.offsetHeight || 0;
-        panel.style.left = `${Math.min(Math.max(4, left + w - pw), Math.max(4, width - pw - 4))}px`;
-        panel.style.top = `${top + h + 6 + ph > height - 4 && top - ph - 6 >= 4 ? top - ph - 6 : top + h + 6}px`;
+        panel.style.left = `${Math.round(Math.min(Math.max(4, left + w - pw), Math.max(4, width - pw - 4)))}px`;
+        panel.style.top = `${Math.round(top + h + 6 + ph > height - 4 && top - ph - 6 >= 4 ? top - ph - 6 : top + h + 6)}px`;
       }
-      hint.style.left = bar.style.left; hint.style.top = `${Math.min(Math.max(0, top + h + 4), height - 30)}px`;
+      hint.style.left = bar.style.left; hint.style.top = `${Math.round(Math.min(Math.max(0, top + h + 4), height - 30))}px`;
     };
     const onMove = event => {
       if (!drag) return;
@@ -259,17 +270,20 @@
           row.addEventListener('keydown', event => { if (event.target === row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); begin(option.id, 'now'); } });
           list.append(row);
         }
-        if (extraRows.length) {
-          const toggle = el('button', 'sub hd-btn quiet', expanded ? T('panel.more.hide') : T('panel.more.show', { n: extraRows.length }));
-          toggle.setAttribute('aria-expanded', String(expanded)); toggle.addEventListener('click', () => { expanded = !expanded; draw(); place(); }); list.append(toggle);
-        }
+        if (moreBtn) { moreBtn.textContent = expanded ? T('panel.more.hide') : T('panel.more.show', { n: extraRows.length }); moreBtn.setAttribute('aria-expanded', String(expanded)); }
       };
-      const meta = [result.duration, !options.length ? result.fileNote : null].filter(Boolean).join(' · ');
-      // Refresh sits next to the title: the page may have changed what it plays (language, source) without any request the extension could notice.
+      // The footer is one line: "+N formats" on one side, "Details" on the other.
+      const foot = el('div', 'pfoot');
+      const moreBtn = extraRows.length ? el('button', 'sub hd-btn quiet') : null;
+      if (moreBtn) { moreBtn.addEventListener('click', () => { expanded = !expanded; draw(); place(); }); foot.append(moreBtn); }
+      const meta = !options.length ? result.fileNote : null;
+      // The title takes one line (the whole of it is the tooltip) with the length next to it; refresh is a small icon button in the same header:
+      // the page may have changed what it plays (language, source) without any request the extension could notice.
       const head = el('div', 'phead'), again = el('button', 'rfr hd-icon-btn');
       again.title = T('panel.refresh.title'); again.setAttribute('aria-label', T('panel.refresh.aria')); again.append(DS.icon(document, 'refresh'));
       again.addEventListener('click', event => { event.stopPropagation?.(); reloadFresh(); });
-      head.append(el('div', 'ptitle', result.title || T('panel.video')), again);
+      const titleText = result.title || T('panel.video'), titleLine = el('div', 'ptitle', titleText); titleLine.title = titleText;
+      head.append(titleLine, ...(result.duration ? [el('div', 'pdur', result.duration)] : []), again);
       const children = [head, ...(meta ? [el('div', 'pmeta', meta)] : []), ...(result.alert ? [el('div', 'err', result.alert)] : [])];
       const hasRows = options.length > 0 || files.length > 0;
       if (hasRows) draw();
@@ -284,8 +298,10 @@
         row.append(caption, picker.el, hint);
         children.push(row);
       }
-      const detail = el('details', 'detail'), facts = el('p', ''), actions = el('div', 'pactions');
-      detail.append(el('summary', '', T('panel.details')), facts);
+      const detail = el('button', 'sub hd-btn quiet', T('panel.details')), facts = el('p', 'detail'), actions = el('div', 'pactions');
+      facts.hidden = true; detail.setAttribute('aria-expanded', 'false');
+      detail.addEventListener('click', () => { facts.hidden = !facts.hidden; detail.setAttribute('aria-expanded', String(!facts.hidden)); place(); });
+      foot.append(detail);
       const defaultOption = options.find(option => option.id === result.defaultOptionId) || options[0];
       facts.textContent = [defaultOption ? (['included', 'merged', 'none'].includes(defaultOption.audio) ? T(`panel.audio.${defaultOption.audio}`) : null) : result.qualityNote, result.sessionUsed ? T('panel.session') : null, result.warning].filter(Boolean).join(' · ') || T('panel.asIs');
       if (!options.length) {
@@ -294,7 +310,7 @@
         actions.append(go, later); children.push(actions);
       }
       if (hasRows) children.push(list);
-      children.push(detail);
+      children.push(foot, facts);
       panel.replaceChildren(...children, note);
     }
     // Looks at the page from scratch (no cached answers) while the panel stays open.
@@ -323,32 +339,92 @@
     placers.add(place);
     prefetch();
     timer = setInterval(place, 400); place();
-    return { remove: () => remove(null), open: () => { if (panel.hidden) openPanel(); } };
+    return {
+      remove: () => remove(null), open: () => { if (panel.hidden) openPanel(); }, busy,
+      // Another video takes over: same button, new target, no leftover drag shift.
+      retarget: () => { offset = { x: 0, y: 0 }; mode = null; lastRect = null; retired = false; lost.lostAt = 0; place(); },
+      // The target is no longer the one to follow: leaves like a vanished one (after the wait, never under the pointer).
+      retire: () => { retired = true; },
+    };
+  }
+
+  // ---- Which video of this frame has the button. One target at a time; pick.js scores the playing videos (sound on, own controls,
+  // large on screen, started by the visitor ... against silent, looping, small previews) and the button moves to a clearly better one
+  // that starts playing. The button never moves or goes away under the pointer; a target that vanishes keeps it a few seconds.
+  let target = null, lastConsider = 0, targetSerial = 0, dismissedHref = '', localAnchor = false;
+  const userStarted = new WeakSet();
+  let gestureAt = 0;
+  for (const type of ['pointerdown', 'keydown', 'touchstart']) win.addEventListener?.(type, event => { if (event.isTrusted !== false) gestureAt = Date.now(); }, true);
+  const recentGesture = () => { try { if (win.navigator?.userActivation?.isActive) return true; } catch { /* no activation API */ } return Date.now() - gestureAt < 2500; };
+  const href = () => String(win.location?.href || '');
+  const inPlayerShell = video => { try { return Boolean(video.closest?.('[class*="player" i],[id*="player" i],[role="application"]')); } catch { return false; } };
+  function describe(video) {
+    const r = video.getBoundingClientRect(), vw = win.innerWidth || 1200, vh = win.innerHeight || 800;
+    const left = r.left ?? 0, top = r.top ?? 0, width = r.width ?? 0, height = r.height ?? 0;
+    const seenW = Math.max(0, Math.min(left + width, vw) - Math.max(left, 0)), seenH = Math.max(0, Math.min(top + height, vh) - Math.max(top, 0));
+    return { video, width, height, visibleRatio: (seenW * seenH) / (vw * vh), muted: video.muted === true || video.volume === 0, loop: video.loop === true,
+      controls: video.controls === true, shell: inPlayerShell(video), duration: video.duration, userStarted: userStarted.has(video) };
+  }
+  const describeSafe = video => { try { return video?.isConnected && video.getBoundingClientRect ? describe(video) : null; } catch { return null; } };
+  const previewInfo = () => { const info = describeSafe(target); return Boolean(info) && Pick.isPreview(info); };
+  const holding = () => Boolean(localOverlay) || Boolean(sharing);
+  // A real player somewhere else (another frame) makes a preview here pointless.
+  const goodElsewhere = except => [...remote.values()].some(entry => entry !== except && !entry.preview && entry.rect && Date.now() - entry.at < 1500);
+  function consider(hint = null, force = false) {
+    try {
+      if (drm || captureOff || !document.body || !document.createElement) return;
+      const now = Date.now();
+      if (!force && target && now - lastConsider < 400) return; // 'timeupdate' comes several times a second
+      lastConsider = now;
+      const list = [];
+      for (const video of known) if (video.getBoundingClientRect && video.isConnected && (video === hint || isPlaying(video))) { const info = describeSafe(video); if (info) list.push(info); }
+      const current = describeSafe(target), dead = Boolean(target) && !(current && current.width > 0 && current.height > 0);
+      if (dead && holding()) return; // the button waits where it was; when it lets go it asks again
+      if (!isChild && localOverlay && !localAnchor && current && Pick.isPreview(current) && goodElsewhere(null)) localOverlay.retire();
+      const next = Pick.choose(list, dead ? null : current);
+      if (!next) return;
+      if (!isChild && Pick.isPreview(next) && goodElsewhere(null)) return;
+      if (localAnchor && localOverlay) { if (localOverlay.busy()) return; localOverlay.remove(); localOverlay = null; localAnchor = false; }
+      if (next.video !== target) {
+        if (localOverlay?.busy()) return; // never move it under the pointer
+        target = next.video; targetSerial++;
+        localOverlay?.retarget();
+      }
+      if (isChild) share(); else showLocal();
+    } catch { /* Overlay is optional. */ }
   }
 
   // Video in this very frame (e.g. the top-level page): draw right here.
-  let localOverlay = null, dismissedLocal = false;
-  function showLocal(video) {
+  let localOverlay = null;
+  const dismissed = () => dismissedHref !== '' && dismissedHref === href(); // the visitor's X holds for this address only
+  const targetRect = () => (target?.isConnected ? target.getBoundingClientRect() : null);
+  function showLocal() {
     try {
-      if (captureOff || dismissedLocal || localOverlay || !document.body) return;
-      localOverlay = drawOverlay(() => video.isConnected ? video.getBoundingClientRect() : null, why => { localOverlay = null; if (why === 'closed') dismissedLocal = true; });
+      if (captureOff || dismissed() || localOverlay || !document.body || !target) return;
+      localOverlay = drawOverlay(targetRect, why => { localOverlay = null; if (why === 'closed') dismissedHref = href(); else { lastConsider = 0; consider(null, true); } });
     } catch { /* Overlay is optional; capture keeps working without it. */ }
   }
 
   // Video inside an embedded frame: the frame cannot draw outside itself, so it reports the video's box to its parent
   // page (which knows where the frame sits) and that page draws the button. If nobody above answers, draw locally.
   let sharing = null, acked = false;
-  function share(video) {
+  function share() {
     if (sharing) return;
-    let sent = 0;
+    let sent = 0, deadSince = 0;
     const tell = message => { try { win.parent.postMessage({ type: 'hypernab:rect', ...message }, '*'); } catch { /* parent unreachable */ } };
+    const stop = () => { clearInterval(sharing?.timer); sharing = null; target = null; lastConsider = 0; };
     const tick = () => {
-      if (!video.isConnected || drm) { clearInterval(sharing?.timer); sharing = null; tell({ gone: true }); return; }
-      const r = video.getBoundingClientRect();
-      tell({ rect: { left: r.left, top: r.top, width: r.width, height: r.height } });
+      const r = target?.isConnected && !drm && target.getBoundingClientRect ? target.getBoundingClientRect() : null;
+      if (!r || !(r.width > 0 && r.height > 0)) { // gone or 0 pixels: the parent keeps the button a few seconds, then this frame looks for another video
+        deadSince ||= Date.now(); tell({ gone: true });
+        if (drm || Date.now() - deadSince >= Pick.GRACE_MS) { stop(); if (!drm) consider(null, true); }
+        return;
+      }
+      deadSince = 0;
+      tell({ rect: { left: r.left, top: r.top, width: r.width, height: r.height }, target: targetSerial, preview: previewInfo() });
       sent++;
       if (acked && localOverlay) { localOverlay.remove(); localOverlay = null; }
-      else if (!acked && sent >= 5) showLocal(video);
+      else if (!acked && sent >= 5) showLocal();
     };
     sharing = { timer: setInterval(tick, 400) }; tick();
   }
@@ -371,33 +447,37 @@
     let frame = null;
     for (const element of document.querySelectorAll('iframe')) { if (element.contentWindow === event.source) { frame = element; break; } }
     if (!frame) return; // not one of our child frames
-    if (data.gone) { const entry = remote.get(frame); entry?.overlay?.remove(); if (entry) entry.overlay = null; return; }
+    if (data.gone) { // the frame's video vanished: the button stays where it was for a few seconds (see place()), then goes
+      if (isChild) { try { win.parent.postMessage({ type: 'hypernab:rect', gone: true }, '*'); } catch { /* parent unreachable */ } return; }
+      const entry = remote.get(frame); if (entry) entry.at = 0; return;
+    }
     const r = data.rect;
     if (!r || ![r.left, r.top, r.width, r.height].every(Number.isFinite)) return;
     const box = frame.getBoundingClientRect();
     const rect = { left: box.left + frame.clientLeft + r.left, top: box.top + frame.clientTop + r.top, width: r.width, height: r.height };
     rect.right = rect.left + rect.width; rect.bottom = rect.top + rect.height;
     try { event.source.postMessage({ type: 'hypernab:rect-ack' }, '*'); } catch { /* child went away */ }
-    if (isChild) { try { win.parent.postMessage({ type: 'hypernab:rect', rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height } }, '*'); } catch { /* parent unreachable */ } return; }
+    if (isChild) { try { win.parent.postMessage({ type: 'hypernab:rect', rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, target: data.target, preview: data.preview === true }, '*'); } catch { /* parent unreachable */ } return; }
     let entry = remote.get(frame);
-    if (!entry) { entry = { dismissed: false, overlay: null, rect: null, at: 0 }; remote.set(frame, entry); }
-    entry.rect = rect; entry.at = Date.now();
-    if (captureOff || entry.dismissed || entry.overlay || !document.body) return;
+    if (!entry) { entry = { dismissedHref: '', overlay: null, rect: null, at: 0, target: undefined, preview: false }; remote.set(frame, entry); }
+    // Another video of that frame took over: the same button follows it, unless the pointer is on the button (then the old spot stays until it lets go).
+    const switching = entry.overlay && entry.target !== undefined && data.target !== entry.target;
+    if (switching && entry.overlay.busy()) return;
+    entry.preview = data.preview === true;
+    if (switching) { entry.target = data.target; entry.rect = rect; entry.at = Date.now(); entry.overlay.retarget(); } else { entry.target = data.target; entry.rect = rect; entry.at = Date.now(); }
+    // A preview is shown only while nothing better plays: here, in another frame, or in this frame's own video.
+    const local = !isChild && localOverlay && !localAnchor && target ? !previewInfo() : false;
+    const better = local || goodElsewhere(entry);
+    if (entry.preview && better) { entry.overlay?.retire(); return; }
+    if (!entry.preview) { for (const other of remote.values()) if (other !== entry && other.preview) other.overlay?.retire(); if (localOverlay && !localAnchor && previewInfo()) localOverlay.retire(); }
+    if (captureOff || (entry.dismissedHref && entry.dismissedHref === href()) || entry.overlay || !document.body) return;
     try {
-      entry.overlay = drawOverlay(() => frame.isConnected && Date.now() - entry.at < 1500 ? entry.rect : null, why => { entry.overlay = null; if (why === 'closed') entry.dismissed = true; });
+      entry.overlay = drawOverlay(() => frame.isConnected && Date.now() - entry.at < 1500 ? entry.rect : null, why => { entry.overlay = null; if (why === 'closed') entry.dismissedHref = href(); });
     } catch { /* Overlay is optional. */ }
   }
   win.addEventListener?.('message', onMessage);
   if (isChild) win.addEventListener?.('pointerdown', () => { try { win.parent.postMessage({ type: 'hypernab:outside' }, '*'); } catch { /* parent unreachable */ } }, true);
 
-  function onPlaying(video) {
-    try {
-      if (drm || !document.body || !video.getBoundingClientRect || !document.createElement) return;
-      const first = video.getBoundingClientRect();
-      if (first.width < 240 || first.height < 135) return; // thumbnails, ad pixels, tiny previews
-      if (isChild) share(video); else showLocal(video);
-    } catch { /* Overlay is optional. */ }
-  }
   // Finding the page's <video> elements costs the page as little as possible, since this runs on every page and in every frame: only
   // what was just added is looked at (a busy page such as a long chat or an endless feed changes many times a second), open shadow roots
   // (many modern players use them) are watched once found, and the few known videos are checked now and then. A whole-page look happens
@@ -415,8 +495,9 @@
     if (videos.has(video)) return;
     videos.add(video); known.add(video);
     for (const event of ['loadedmetadata', 'play', 'emptied', 'resize', 'durationchange']) video.addEventListener(event, () => report(video));
-    video.addEventListener('playing', () => onPlaying(video));
-    video.addEventListener('timeupdate', () => onPlaying(video)); // catches players whose size is only known after start
+    video.addEventListener('play', () => { if (recentGesture()) userStarted.add(video); }); // started by the visitor, not by the page
+    video.addEventListener('playing', () => consider(video, true));
+    video.addEventListener('timeupdate', () => consider(video)); // catches players whose size is only known after start
     video.addEventListener('encrypted', () => { drm = true; report(video); });
     report(video);
   }
@@ -437,9 +518,10 @@
     for (const video of known) {
       if (!video.isConnected) { known.delete(video); continue; }
       first ??= video;
-      if (isPlaying(video)) { playing ??= video; onPlaying(video); }
+      if (isPlaying(video)) playing ??= video;
     }
-    const video = playing ?? first;
+    consider(null, true);
+    const video = (target && isPlaying(target) && target.isConnected ? target : null) ?? playing ?? first;
     if (video) report(video);
   }
   function scan() {
@@ -504,12 +586,20 @@
   // The toolbar menu's "Inspect this page": the top window opens the panel of the video it knows, or anchors one at the top right.
   function showPanelFromMenu() {
     if (isChild || captureOff || !document.body) return;
-    let overlay = localOverlay || [...remote.values()].map(entry => entry.overlay).find(Boolean);
+    dismissedHref = ''; // the visitor asks for it: an earlier X does not count
+    let overlay = (localOverlay && !localAnchor ? localOverlay : null) || [...remote.values()].map(entry => entry.overlay).find(Boolean);
     if (!overlay) {
       whole(); // the user asked: a fresh look at the whole page
-      const live = [...known].filter(item => item.isConnected), video = live.find(isPlaying) ?? live[0];
-      const getRect = video ? () => (video.isConnected ? video.getBoundingClientRect() : null) : () => { const w = win.innerWidth || 1200; return { left: w - 340, top: 90, width: 320, height: 180, right: w - 20, bottom: 270 }; };
-      try { localOverlay = overlay = drawOverlay(getRect, why => { localOverlay = null; if (why === 'closed') dismissedLocal = true; }); } catch { return; }
+      overlay = localOverlay && !localAnchor ? localOverlay : null;
+      if (!overlay) {
+        const live = [...known].filter(item => item.isConnected && item.getBoundingClientRect), video = live.find(isPlaying) ?? live[0];
+        if (video) { target = video; targetSerial++; showLocal(); overlay = localOverlay; }
+        else if (localOverlay) overlay = localOverlay;
+        else {
+          const anchor = () => { const w = win.innerWidth || 1200; return { left: w - 340, top: 90, width: 320, height: 180, right: w - 20, bottom: 270 }; };
+          try { localAnchor = true; localOverlay = overlay = drawOverlay(anchor, why => { localOverlay = null; localAnchor = false; if (why === 'closed') dismissedHref = href(); }); } catch { localAnchor = false; return; }
+        }
+      }
     }
     overlay?.open?.();
   }

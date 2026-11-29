@@ -86,6 +86,7 @@ export async function chromiumBrowser(binary, profile, extensions) {
     },
     async viewport(id, width, height) { await rpc.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, await session(id)); },
     async mouse(id, type, x, y) { await rpc.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: type === 'mouseMoved' ? 0 : 1 }, await session(id)); },
+    async hover(id, x, y) { await rpc.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0 }, await session(id)); }, // the pointer rests at x, y (nothing pressed)
     async wheel(id, x, y, deltaY) { await rpc.call('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY }, await session(id)); },
     async key(id, key) { const target = await session(id); for (const type of ['keyDown', 'keyUp']) await rpc.call('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : 0 }, target); },
     async closeTab(id) { await rpc.call('Target.closeTarget', { targetId: id }); sessions.delete(id); },
@@ -126,6 +127,9 @@ export async function firefoxBrowser(binary, geckodriver, profile, addon, extraP
     },
     async click(context, x, y) {
       await rpc.call('input.performActions', { context, actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x: Math.round(x), y: Math.round(y) }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] });
+    },
+    async hover(context, x, y) {
+      await rpc.call('input.performActions', { context, actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x: Math.round(x), y: Math.round(y) }] }] });
     },
     async wheel(context, x, y, deltaY) {
       await rpc.call('input.performActions', { context, actions: [{ type: 'wheel', id: 'wheel', actions: [{ type: 'scroll', x: Math.round(x), y: Math.round(y), deltaX: 0, deltaY: Math.round(deltaY) }] }] });

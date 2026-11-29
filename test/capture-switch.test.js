@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -30,14 +30,14 @@ test('capture is on by default; a click on the icon switches it, remembers it an
   const app = setup(); await flush();
   assert.equal(app.control().on, true);
   const icon = () => JSON.parse(JSON.stringify(app.calls.icon.at(-1)));
-  assert.deepEqual(icon(), { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' }, 'on: the normal icon');
+  assert.deepEqual(icon(), { 16: 'icons/icon-16.png', 20: 'icons/icon-20.png', 24: 'icons/icon-24.png', 32: 'icons/icon-32.png', 40: 'icons/icon-40.png', 48: 'icons/icon-48.png' }, 'on: the normal icon');
   app.handlers.click(); await flush();
   assert.equal(app.control().on, false); assert.equal(app.local.captureEnabled, false, 'saved, so it survives a restart');
-  assert.deepEqual(icon(), { 16: 'icons/icon-off-16.png', 32: 'icons/icon-off-32.png' }, 'off: grey icon with a red slash, seen at a glance');
+  assert.deepEqual(icon(), { 16: 'icons/icon-off-16.png', 20: 'icons/icon-off-20.png', 24: 'icons/icon-off-24.png', 32: 'icons/icon-off-32.png', 40: 'icons/icon-off-40.png', 48: 'icons/icon-off-48.png' }, 'off: grey icon with a red slash, seen at a glance');
   assert.match(app.calls.title.at(-1), /capture is off/); // the toolbar tooltip is always English
   app.handlers.click(); await flush();
-  assert.equal(app.control().on, true); assert.deepEqual(icon(), { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' });
-  for (const size of [16, 32]) assert.ok(fs.existsSync(new URL(`../extension/icons/icon-off-${size}.png`, import.meta.url)), 'the off icons ship with the extension');
+  assert.equal(app.control().on, true); assert.deepEqual(icon(), { 16: 'icons/icon-16.png', 20: 'icons/icon-20.png', 24: 'icons/icon-24.png', 32: 'icons/icon-32.png', 40: 'icons/icon-40.png', 48: 'icons/icon-48.png' });
+  for (const size of [16, 20, 24, 32, 40, 48]) assert.ok(fs.existsSync(new URL(`../extension/icons/icon-off-${size}.png`, import.meta.url)), 'the off icons ship with the extension');
 });
 
 test('the result of "Download with Hypernab" on a link shows on the icon with an English tooltip, then goes away; capture itself is untouched', async () => {
@@ -51,7 +51,7 @@ test('the result of "Download with Hypernab" on a link shows on the icon with an
   await app.control().notice('nonsense', 'x'); await flush();
   assert.equal(app.calls.badge.at(-1).text, '!', 'an unknown kind changes nothing');
   assert.equal(app.control().on, true);
-  assert.deepEqual(JSON.parse(JSON.stringify(app.calls.icon.at(-1))), { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' });
+  assert.deepEqual(JSON.parse(JSON.stringify(app.calls.icon.at(-1))), { 16: 'icons/icon-16.png', 20: 'icons/icon-20.png', 24: 'icons/icon-24.png', 32: 'icons/icon-32.png', 40: 'icons/icon-40.png', 48: 'icons/icon-48.png' });
 });
 
 test('a saved "off" is respected after a restart', async () => {

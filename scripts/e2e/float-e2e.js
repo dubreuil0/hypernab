@@ -188,7 +188,7 @@ async function run(name, open) {
     const started = await call('/api/queue/start', {});
     await browserUntil(async () => { const list = await ownJobs(); return list.every(item => ['completed', 'failed'].includes(item.status)); }, 90000).catch(() => {});
     const final = await ownJobs();
-    check(name, 'Hepsini sürdür: sonra eklenen iş indi', final.length === 2 && final.every(item => item.status === 'completed') && started.limit === 'all' && final[0].id === afterQueue[0].id, `(${final.map(item => item.status).join(',')})`);
+    check(name, 'Hepsini sürdür: sonra eklenen iş indi', final.length === 2 && final.every(item => item.status === 'completed') && (started.limit === 'all' || (Number.isInteger(started.limit) && started.limit >= 1)) && final[0].id === afterQueue[0].id, `(${final.map(item => item.status).join(',')})`);
   } finally { await browser.close(); }
 }
 

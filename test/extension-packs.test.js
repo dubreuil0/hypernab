@@ -41,7 +41,7 @@ test('the built packages hold the packs, the localized names and an options page
       }
     }
     const manifest = JSON.parse(fs.readFileSync(`${dirs.firefox}/manifest.json`, 'utf8'));
-    assert.deepEqual(manifest.content_scripts[0].js, ['strings.js', 'ds.js', 'panel-css.js', 'content.js'], 'no pack is injected into web pages');
+    assert.deepEqual(manifest.content_scripts[0].js, ['strings.js', 'ds.js', 'panel-css.js', 'pick.js', 'content.js'], 'no pack is injected into web pages');
     assert.ok(manifest.background.scripts.includes('lang/ar.js'));
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });

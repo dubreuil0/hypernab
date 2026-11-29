@@ -44,6 +44,12 @@ One column (content about 52 em wide) with the search box and the section list o
 - **Tray panel** (`tray.html`, 360 × 480): compact header with Pause all / Resume all / Open / Close as icon buttons (tooltip + `aria-label`), total speed and counts, **"At the same time"** with the same ids and the same model as the main window (`public/queue-limit.js`, shared by `app.js` and `tray.js`; settings `queueLimit` `'all' | n` and `queueLimitCount`), and at most five one-line rows: name, thin bar + %, speed (or the state), pause / resume. The panel has no API access: the number goes through the bridge command `queue-limit` (only `queueLimit` or `queueLimitCount`, validated in `desktop/tray-panel.cjs`), and the snapshot carries `queue` and each row's `percent`.
 - **History** (`history-view.js`): one line per entry (name, size, date, site, play / folder icon buttons) under a small header; the search box is `.hd-input`, filters while you type (250 ms pause), Enter searches at once, Esc clears. Date: `Intl` in the window's language, Latin digits, 24-hour in right-to-left languages; the tooltip says finished or only added and the whole file path. Narrow windows hide the site, then the date. The history data and API are unchanged.
 
+## Crisp icons (extension 0.12.3)
+
+- `.hd-ic` and `.hd-icon-btn` boxes are rounded to whole pixels where the engine has `round()` (`@supports` in `ds.css`; layout moves by half a pixel at most). In the page panel (`extension/panel.css`) icons are 16 px with a 1.5 px non-scaling stroke (`vector-effect`), buttons are 24 / 26 px, text 11–13 px; the button, panel, toast and hint positions are rounded to whole pixels in `content.js`.
+- The page button is one pill: accent dot with the arrow, the word, and a faint X (clear on hover/focus). The menu is one list: title (one line) + length + refresh icon, rows with quality and size, a framed filled "download now" and a framed outlined "add for later" button per row, one footer line with "+N formats" and "Details".
+- Toolbar icons: `extension/icons/icon-{16,20,24,32,40,48}.png` (+ `icon-off-*`), 96 and 128 for the stores; made by `node scripts/release/desktop-icon.js extension`, every size drawn on its own pixel grid. They are the only binary files the privacy check lets through besides the app icons.
+
 ## Using it
 
 App: add `<link rel="stylesheet" href="/ds.css">` and `<script src="/ds.js"></script>`; `theme.css` already provides the variables.

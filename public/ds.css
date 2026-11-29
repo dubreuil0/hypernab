@@ -17,6 +17,9 @@
 .hd-icon-btn.filled { background:var(--accent,#b6f36b);border-color:var(--accent,#b6f36b);color:var(--accent-ink,#142010); }
 .hd-icon-btn:disabled { opacity:.5;cursor:default; }
 .hd-ic { width:1.1em;height:1.1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round; }
+/* Whole-pixel icon and button boxes: an em size such as 14.3 px puts the strokes between device pixels and the icon looks soft.
+   Rounding changes a size by half a pixel at most, never the layout. Engines without round() keep the em sizes above. */
+@supports (width:round(1.1em,1px)) { .hd-ic { width:round(1.1em,1px);height:round(1.1em,1px); } .hd-icon-btn { width:round(2em,1px);height:round(2em,1px); } }
 
 .hd-btn:focus-visible,.hd-icon-btn:focus-visible,.hd-select-btn:focus-visible,.hd-switch:focus-visible,.hd-check:focus-visible,.hd-opt:focus-visible,.hd-input:focus-visible { outline:2px solid var(--accent,#b6f36b);outline-offset:2px; }
 

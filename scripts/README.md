@@ -12,7 +12,7 @@ Every check that starts a server or a browser uses its own port, temporary data/
 | `package-extensions.js` | Store zips `dist/store/hypernab-{chrome,firefox}-<version>.zip` (Chrome zip without the dev key). `npm run package:extensions` |
 | `zip-store.js` | Zip helper used by the two above and by the e2e checks (Firefox needs a zip to load a temporary add-on). |
 | `prepare-desktop.js` | Stages `build/engine` (src, public, native installer) and `build/runtime/node.exe` for electron-builder. Run by `npm run dist`. |
-| `desktop-icon.js` | Draws the app icon set from geometry (`desktop/icon*`). Imported by `prepare-desktop.js`. |
+| `desktop-icon.js` | Draws the app icon set from geometry (`desktop/icon*`). Imported by `prepare-desktop.js`. `node scripts/release/desktop-icon.js extension` rewrites only `extension/icons/` (16/20/24/32/40/48/96/128, plus the grey "off" icons 16–48, each size snapped to its own pixel grid, not scaled down). |
 | `privacy-check.js` | Release gate: personal data, private terms (`.privacy-terms`) and media files. `--repo --package --history --text "<notes>"`, `--install-hook` adds a git pre-push hook. |
 
 ## setup/ — one-time machine setup
@@ -43,6 +43,8 @@ Every check that starts a server or a browser uses its own port, temporary data/
 | `list-browser-smoke.js`, `history-browser-smoke.js`, `appearance-browser-smoke.js` | List layout, history view, themes in the web UI. |
 | `playlist-browser-smoke.js` | Playlist flow with the real yt-dlp (internet; needs `HD_PLAYLIST=<url>`). |
 | `ui-language-check.js`, `language-settings-check.js`, `language-packs-check.js` | Interface language selection and that every language pack covers every key. |
+| `target-e2e.js` | Which video gets the on-page button in real Chrome/Firefox with the real extension: preview first, player later, preview removed or hidden, pointer on the button, player in an iframe. |
+| `ext-shots.js` | Before/after screenshots of the on-page button and menu (themes, Turkish/Arabic, 100/125/150%, zoomed crops). `--root` can be a git worktree of an older commit. |
 | `ds-check.js`, `panel-visual.js`, `visual-matrix.js` | Design-system controls and screenshots in every theme/accent/size/RTL (screenshots go to a temp folder, never the repo). |
 
 ## smoke/ — engine with real network or real FFmpeg, no browser

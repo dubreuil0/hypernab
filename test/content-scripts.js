@@ -10,5 +10,6 @@ export function runContentScripts(context) {
   vm.runInContext(read('../public/strings.js'), context); vm.runInContext("HypernabText.setLanguage('tr')", context); // these tests read the Turkish texts
   vm.runInContext(read('../public/ds.js'), context);
   vm.runInContext(panelCssScript(), context);
+  vm.runInContext(read('../extension/pick.js'), context);
   return vm.runInContext(read('../extension/content.js'), context);
 }

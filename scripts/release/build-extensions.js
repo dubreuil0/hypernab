@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const assets = ['background.js', 'native-config.js', 'native.js', 'core.js', 'float.js', 'link-download.js', 'content.js', 'control.js', 'options.html', 'options.js', 'options.css'];
+const assets = ['background.js', 'native-config.js', 'native.js', 'core.js', 'float.js', 'link-download.js', 'pick.js', 'content.js', 'control.js', 'options.html', 'options.js', 'options.css'];
 const sharedAssets = ['ds.css', 'ds.js', 'strings.js'];
 // The further languages of the extension: the texts the extension shows (panel, settings page, its messages, the subtitle / sound language
 // names) taken from the app's pack and the extension's own pack, written as one small file per language. The app's window texts stay out.

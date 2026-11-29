@@ -27,6 +27,8 @@ Prepare once per machine (and again when the temp folder is cleaned): `npm run t
 |---|---|
 | anything in `desktop/` or before a release | `npm run dist` then `node scripts/e2e/desktop-smoke.js`: 19 OK lines and a NOTE that the Start-menu shortcut was put back.<br>Known flaky step: the tray-panel double-click. The main process sometimes stops answering for 15 s (`Runtime.evaluate timeout ... tray.html`). On 28 Nov 2026 this happened in 3 of 9 runs with unchanged desktop code. Rerun it; it is not a reason to ship a change. The cause is not investigated; see the hardware-acceleration row in `decisions.md`. |
 | page capture / panel | `node scripts/e2e/float-e2e.js`, `capture-e2e.js`, `overlay-real-browser.js` |
+| which video gets the button (previews, re-targeting, the 3 s wait, iframes) | `node scripts/e2e/target-e2e.js` (real extension, synthetic page, VP8 clips made with `tools/ffmpeg.exe` into a temp folder; no app needed). Unit side: `pick.test.js`, `content-target.test.js` |
+| button / menu look (before-after screenshots, 100/125/150% scale, zoomed crops) | `node scripts/e2e/ext-shots.js --root <repo or worktree> --tag old|new --out <folder>` (Chrome; saves PNGs only) |
 | link menu | `node scripts/e2e/link-e2e.js` |
 | subtitles | `node scripts/e2e/subtitle-e2e.js` |
 | extension settings / capture switch | `node scripts/e2e/switch-e2e.js` |
@@ -55,6 +57,8 @@ Most accept `firefox` / `chrome` arguments; the default is both. Browsers run he
 
 - `list-actions-check.js` prints the word "failed" inside some OK lines; exit code 0 means pass.
 - Headless Chrome 157+: the extension's first-install options tab takes the front; the driver calls `front()`. Viewport emulation makes full-screen requests answer "not granted", so the driver sets a real window size.
+- `float-e2e.js` last step "Hepsini sürdür: sonra eklenen iş indi" used to expect `started.limit === 'all'`; since 0.21.0 a fresh install limits to 6, so it now accepts 'all' or a number ≥ 1 (fixed 30 Nov 2026).
+- With the extension loaded, headless Chrome's first-install tab takes the front a moment after start; a media element in a background tab never loads. `target-e2e.js` waits 3 s and calls `front()`.
 - `float-e2e.js` on Firefox has shown a rare "Browser wait timeout" at the very end; a rerun passes.
 - Two real-browser checks must not share one engine: every script starts its own on a free port.
 - If the privacy check flags a fake Windows path in a test, use a neutral one such as `D:\LocalData`.

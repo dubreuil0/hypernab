@@ -194,7 +194,7 @@ test('Firefox sandbox: en üst sayfa kendini iframe sanmaz ve düğmeyi kendisi 
   framed.events.playing();
   assert.equal(framed.created.length, 0, 'iframe düğmeyi hemen kendi içinde çizmez');
   assert.equal(framed.posted.length, 1);
-  assert.deepEqual({ ...framed.posted[0], rect: { ...framed.posted[0].rect } }, { type: 'hypernab:rect', rect: { left: 100, top: 200, width: 640, height: 360 } });
+  assert.deepEqual({ ...framed.posted[0], rect: { ...framed.posted[0].rect } }, { type: 'hypernab:rect', rect: { left: 100, top: 200, width: 640, height: 360 }, target: 1, preview: false });
 });
 
 test('betik yüklenmeden önce zaten oynayan video için de düğme çizilir (olay beklenmez)', () => {
