@@ -164,5 +164,5 @@ test('kuyruk kaydı yeniden yüklenince eski hız ve süre kullanılmaz', t => {
   const queue = fixture(t);
   fs.writeFileSync(queue.stateFile, JSON.stringify([{ id: randomUUID(), url: 'https://example.org/file', status: 'running', speed: 99999, total: 10000, received: 9000, transfer: { phase: 'downloading' } }]));
   const restored = new DownloadQueue({ directory: queue.directory, stateFile: queue.stateFile, toolsDirectory: queue.toolsDirectory });
-  const job = restored.list()[0]; assert.equal(job.status, 'interrupted'); assert.equal(job.speed, 0); assert.equal(job.progress.etaSeconds, null); assert.equal(job.received, 9000);
+  const job = restored.list()[0]; assert.equal(job.status, 'queued'); assert.equal(job.speed, 0); assert.equal(job.progress.etaSeconds, null); assert.equal(job.received, 9000);
 });

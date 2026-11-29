@@ -182,7 +182,7 @@ html[data-appearance="dense"] .queue-head .queue-stats { order:5;margin-inline-s
 html[data-appearance="dense"] .list-actions .list-tools { order:6;margin:0;gap:6px; }
 html[data-appearance="dense"] #automation-bar { order:9;flex-basis:100%; }
 html[data-appearance="dense"] .list-search { padding:1px 8px;flex:1 1 auto;min-width:0; }
-html[data-appearance="dense"] .list-search input { width:7.5em; } /* a short field: the toolbar stays on one row at 1280 px in Turkish and English */
+html[data-appearance="dense"] .list-search input { width:5.5em; } /* a short field: the toolbar stays on one row at 1280 px in all 8 languages (fitActionBar() also shortens the limit text) */
 html[data-appearance="dense"] .list-actions .list-tools .field.inline>span:first-child { display:none; } /* the sort list names itself (aria-label) and shows the current order */
 html[data-appearance="dense"] .queue-top { column-gap:8px; }
 html[data-appearance="dense"] .queue-top .btn.sm,html[data-appearance="dense"] .queue-top .btn.icon-only { min-height:26px;padding-block:3px; }

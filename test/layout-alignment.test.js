@@ -27,10 +27,11 @@ test('the checkbox tick is centred by the box itself and out-ranks the old gener
 
 test('"At the same time" reads as a sentence in every language: label before the number, unit after it', () => {
   const html = pub('index.html'), tray = pub('tray.html');
-  for (const page of [html, tray]) {
-    assert.match(page, /id="queue-limit-label" data-i18n="app\.concurrent"/);
-    assert.match(page, /<\/button><span class="queue-limit-unit" data-i18n="app\.concurrent\.unit">/, 'the unit follows the + button inside the number group');
-  }
+  assert.match(tray, /id="queue-limit-label" data-i18n="app\.concurrent"/);
+  assert.match(tray, /<\/button><span class="queue-limit-unit" data-i18n="app\.concurrent\.unit">/, 'the unit follows the + button inside the number group');
+  // The main window carries a short wording too ("Max [6] at once"), swapped in by fitActionBar() when the dense bar would wrap.
+  assert.match(html, /id="queue-limit-label"><span class="ql-full" data-i18n="app\.concurrent">[^<]*<\/span><span class="ql-short" data-i18n="app\.concurrent\.short">/);
+  assert.match(html, /<\/button><span class="queue-limit-unit"><span class="ql-full" data-i18n="app\.concurrent\.unit">[^<]*<\/span><span class="ql-short" data-i18n="app\.concurrent\.unit\.short">/, 'the unit follows the + button inside the number group');
   const strings = pub('strings.js');
   assert.match(strings, /'app\.concurrent': 'At most',\s*'app\.concurrent\.unit': 'downloads at once'/);
   assert.match(strings, /'app\.concurrent': 'Aynı anda en fazla',\s*'app\.concurrent\.unit': 'indirme'/);
@@ -38,5 +39,7 @@ test('"At the same time" reads as a sentence in every language: label before the
     const text = pub(`lang/${code}.js`);
     assert.match(text, /"app\.concurrent": "[^"]+"/, code);
     assert.match(text, /"app\.concurrent\.unit": "[^"]+"/, `${code} has the unit word`);
+    assert.match(text, /"app\.concurrent\.short": "[^"]+"/, `${code} has the short label`);
+    assert.match(text, /"app\.concurrent\.unit\.short": "[^"]+"/, `${code} has the short unit`);
   }
 });

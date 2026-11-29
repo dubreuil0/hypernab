@@ -17,7 +17,7 @@ function fixture(t, options = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hypernab-page-refresh-'));
   for (const tool of ['yt-dlp.exe', 'ffprobe.exe', 'ffmpeg.exe']) fs.writeFileSync(path.join(root, tool), 'test-double');
   const queue = new DownloadQueue({ directory: path.join(root, 'downloads'), stateFile: path.join(root, 'queue.json'), toolsDirectory: root, mediaVerifier: async () => ({ height: 720, width: 1280, audio: true }), ...options });
-  t.after(async () => { queue.stop(); await settled(queue); fs.rmSync(root, { recursive: true, force: true }); });
+  t.after(async () => { queue.stop(); for (let i = 0; i < 800 && queue.active.size; i++) await wait(10); fs.rmSync(root, { recursive: true, force: true }); });
   return queue;
 }
 async function settled(queue) {

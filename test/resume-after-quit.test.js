@@ -19,9 +19,8 @@ function open(t, jobs) {
 test('a pause sent while the app quits marks only running and waiting downloads; they wait again at the next start', t => {
   const running = job('running'), waiting = job('queued'), byUser = job('paused'), done = job('completed');
   const { queue, stateFile, root } = open(t, [running, waiting, byUser, done]);
-  assert.deepEqual(queue.jobs.map(j => j.status), ['interrupted', 'interrupted', 'paused', 'completed'], 'a crash is not marked: nothing resumes by itself');
+  assert.deepEqual(queue.jobs.map(j => j.status), ['queued', 'queued', 'paused', 'completed'], 'a crash reload waits again too');
   queue.stopping = true; // keep the fake download from starting
-  for (const j of queue.jobs) if (j.status === 'interrupted') j.status = 'queued';
   assert.deepEqual(queue.batch('pause', { all: true, onQuit: true }), { changed: 2, skipped: 2 });
   const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   assert.deepEqual(saved.map(j => j.resumeOnStart === true), [true, true, false, false]);
@@ -46,4 +45,24 @@ test('a normal pause, resume or cancel carries no quit mark, and onQuit must be 
   for (const j of queue.jobs) { j.status = 'paused'; j.resumeOnStart = true; }
   queue.batch('resume', { all: true });
   assert.ok(queue.jobs.every(j => !('resumeOnStart' in j)));
+});
+
+test('after a crash, running and waiting downloads queue again and pump starts them; user pauses, held, failed, cancelled, completed and clean-stop interrupted stay', t => {
+  const states = ['running', 'queued', 'paused', 'held', 'failed', 'cancelled', 'completed', 'interrupted'];
+  const jobs = states.map(s => job(s, { error: s === 'failed' ? 'boom' : null }));
+  jobs[0].error = 'old'; jobs[0].received = 500;
+  const { queue } = open(t, jobs);
+  assert.deepEqual(queue.jobs.map(j => j.status), ['queued', 'queued', 'paused', 'held', 'failed', 'cancelled', 'completed', 'interrupted']);
+  assert.equal(queue.jobs[0].error, null);
+  assert.equal(queue.jobs[0].received, 500, 'progress kept: the half file is reused');
+  const started = [];
+  queue.launch = j => { started.push(j.id); };
+  queue.pump();
+  assert.deepEqual(started.sort(), [jobs[0].id, jobs[1].id].sort(), 'only the two crashed jobs start');
+});
+
+test('a crashed download whose half file is gone is still queued again and starts over from what the engine finds on disk', t => {
+  const { queue, root } = open(t, [job('running', { received: 900, file: 'gone.mp4', directory: path.join(os.tmpdir(), 'hypernab-missing-dir') })]);
+  assert.equal(queue.jobs[0].status, 'queued');
+  assert.equal(fs.existsSync(path.join(root, 'downloads', 'gone.mp4')), false);
 });

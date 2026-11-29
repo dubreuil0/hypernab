@@ -53,9 +53,18 @@ export async function chromiumBrowser(binary, profile, extensions) {
       const id = (await rpc.call('Target.createTarget', { url, background })).targetId;
       // A tab left behind about:blank is a background tab to Chrome: slowed timers, no frames for screenshots, full screen refused.
       if (!background) { try { await rpc.call('Page.bringToFront', {}, await session(id)); } catch { /* older browsers: the tab is in front already */ } }
+      // createTarget answers before the page has loaded. A later navigate() would then race it: the first load finishes, passes the
+      // "complete" wait, and the second one replaces the document under the test's next lookup. Settle the first load here.
+      if (url && url !== 'about:blank') { try { await until(() => this.eval(id, `location.href !== 'about:blank' && document.readyState === 'complete'`), 8000); } catch { /* a page that never settles: the test reports it */ } }
       return id;
     },
-    async navigate(id, url) { await rpc.call('Page.navigate', { url }, await session(id)); await until(() => this.eval(id, 'document.readyState === "complete"')); },
+    // The OLD page is "complete" too, so right after Page.navigate it would answer for the new one (lookups then hit a half-loaded or empty
+    // document). The old document is marked first; the new one has no mark.
+    async navigate(id, url) {
+      let marked = false; try { marked = (await this.eval(id, '(window.__hdOldPage = true)')) === true; } catch { /* nothing to mark: about:blank, error page */ }
+      await rpc.call('Page.navigate', { url }, await session(id));
+      await until(() => this.eval(id, `${marked ? '!window.__hdOldPage && ' : ''}document.readyState === "complete"`));
+    },
     async eval(id, expression) {
       const result = await rpc.call('Runtime.evaluate', { expression: wrapped(expression), awaitPromise: true, returnByValue: true, userGesture: true }, await session(id));
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);

@@ -406,21 +406,26 @@ function renderSelection() {
   // Dense shows the buttons as icons only: the count the text carries ("Retry failed (182)") is kept next to the icon (CSS reads data-count).
   const counts = { 'act-pause': some && state.pause, 'act-resume': some && state.resume, 'act-retry': retryable, 'act-cancel': some && state.cancel, 'act-clear': some && state.clear };
   for (const [id, n] of Object.entries(counts)) { if (n > 0) $(id).dataset.count = String(n); else delete $(id).dataset.count; }
-  fitActionBar();
   set('act-cancel', some && state.cancel ? `${counted('app.cancel', state.cancel)}…` : T('app.cancel'), some && state.cancel > 0, some ? T('app.cancel') : T('app.act.cancelNeedsSelection'));
   set('act-clear', some ? (state.clear ? counted('app.act.remove', state.clear) : T('app.act.remove')) : T('app.act.removeFinished'), some ? state.clear > 0 : jobs.some(job => job.canClear), T('app.clear.title'));
+  fitActionBar();
 }
-// The action bar stays one row in every language, text size and window width: when it would wrap, "Retry failed" first keeps only
-// its icon, then every button does (their names stay as tooltips), the same as in a narrow window.
+// The action bar stays one row in every language, text size and window width. Dense layout (buttons are icons already): the limit says
+// "Max [6] at once" instead of the long sentence. Other layouts: "Retry failed" first keeps only its icon, then every button does
+// (their names stay as tooltips), the same as in a narrow window.
 function fitActionBar() {
-  const bar = document.querySelector('.list-actions'), buttons = $('list-buttons');
+  const bar = document.querySelector('.list-actions'), buttons = $('list-buttons'), limit = document.querySelector('.queue-limit-field');
   if (!bar || $('view-downloads').hidden) return;
+  const dense = document.documentElement.dataset.appearance === 'dense', top = document.querySelector('.queue-top');
+  const rowItems = parent => [...parent.children].flatMap(child => getComputedStyle(child).display === 'contents' ? rowItems(child) : child.getClientRects().length ? [child] : []);
   const wraps = () => {
+    if (dense) { const tops = rowItems(top).filter(child => child.id !== 'automation-bar').map(child => child.getBoundingClientRect().top); return Math.max(...tops) - Math.min(...tops) > 10; }
     const tops = [...bar.children].filter(child => child.getClientRects().length).map(child => child.getBoundingClientRect().top);
     return Math.max(...tops) - Math.min(...tops) > 4 || buttons.getBoundingClientRect().height > $('act-pause').getBoundingClientRect().height + 4;
   };
-  buttons.classList.remove('fit-retry', 'fit-all');
+  buttons.classList.remove('fit-retry', 'fit-all'); limit?.classList.remove('short');
   if (!wraps()) return;
+  if (dense) { limit?.classList.add('short'); return; }
   buttons.classList.add('fit-retry');
   if (wraps()) buttons.classList.add('fit-all');
 }

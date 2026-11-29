@@ -67,6 +67,8 @@ globalThis.HypernabText.addLanguage("ru", {
   "app.concurrent.more": "На одну больше одновременно",
   "app.concurrent": "Не более",
   "app.concurrent.unit": "загрузок одновременно",
+  "app.concurrent.short": "Макс.",
+  "app.concurrent.unit.short": "сразу",
   "app.all": "Все",
   "app.selection": "Выбор",
   "app.selectAllHere": "Выбрать всё в этом представлении",

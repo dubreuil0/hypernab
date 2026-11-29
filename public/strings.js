@@ -151,6 +151,8 @@
 
       'app.concurrent': 'At most',
       'app.concurrent.unit': 'downloads at once',
+      'app.concurrent.short': 'Max',
+      'app.concurrent.unit.short': 'at once',
       'app.all': 'All',
       'app.selection': 'Selection',
       'app.selectAllHere': 'Select everything in this view',
@@ -1160,6 +1162,8 @@
 
       'app.concurrent': 'Aynı anda en fazla',
       'app.concurrent.unit': 'indirme',
+      'app.concurrent.short': 'En fazla',
+      'app.concurrent.unit.short': 'aynı anda',
       'app.all': 'Hepsi',
       'app.selection': 'Seçim',
       'app.selectAllHere': 'Bu görünümdeki tümünü seç',

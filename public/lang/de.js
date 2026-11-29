@@ -67,6 +67,8 @@ globalThis.HypernabText.addLanguage("de", {
   "app.concurrent.more": "Einen mehr gleichzeitig",
   "app.concurrent": "Höchstens",
   "app.concurrent.unit": "Downloads gleichzeitig",
+  "app.concurrent.short": "Max.",
+  "app.concurrent.unit.short": "gleichzeitig",
   "app.all": "Alle",
   "app.selection": "Auswahl",
   "app.selectAllHere": "Alles in dieser Ansicht auswählen",

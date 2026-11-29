@@ -146,7 +146,9 @@ html:is([data-appearance="compact"],[data-appearance="dense"]) .settings-more>su
 }
 /* The browser extension row at the top of Settings (one line) and the one-time window of a new install. */
 #s-extension:has(#ext-problem[hidden]) #ext-row { border-bottom:0; }
-#ext-row .badge { margin-inline-start:6px;vertical-align:middle; }
+.ext-head { display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px; } /* heading and state chip share one centre line at every text size, also mirrored */
+#ext-row .ext-head strong, #ext-row .ext-head .badge { margin:0;line-height:1.3;vertical-align:baseline; }
+#ext-row .ext-head .badge { margin-block:-.25em; } /* centred on the heading without making the row taller (the row stays one compact line) */
 #ext-row .setting-control { display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px; }
 #ext-welcome { width:min(34rem,92vw); }
 #ext-welcome .row-actions { margin-top:12px; }
@@ -158,6 +160,9 @@ html:is([data-appearance="compact"],[data-appearance="dense"]) .settings-more>su
 .queue-limit-field { display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-inline-start:10px; }
 html[data-text-size] .queue-limit-field { font-size:.92rem; } /* follows the text size like the other toolbar texts (it stayed at 12 px) */
 html[data-appearance="compact"] .queue-limit-field { min-height:25px; } /* the row keeps the height the old drop-down gave it */
+.queue-limit-field .ql-short { display:none; } /* fitActionBar() swaps to "Max [6] at once" when the dense bar would wrap */
+.queue-limit-field.short .ql-full { display:none; }
+.queue-limit-field.short .ql-short { display:inline; }
 .queue-limit-num { display:inline-flex;align-items:center;gap:3px; }
 .queue-limit-num.off { opacity:.55; } /* box off: every download runs at once; the number is dimmed but still editable and remembered */
 .queue-limit-unit { margin-inline-start:.4em;white-space:nowrap; } /* "downloads at once" after the number: the control reads as one sentence */

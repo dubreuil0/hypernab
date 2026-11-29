@@ -197,9 +197,11 @@ export class DownloadQueue {
     try {
       this.jobs = JSON.parse(fs.readFileSync(stateFile, 'utf8')).map(({ resumeOnStart, ...job }) => ({
         // A download the app itself paused while closing/updating (marked by batch(..., onQuit)) goes back to waiting; a user's pause stays.
-        ...job, resumeRequested: false, speed: 0, status: ['queued', 'running'].includes(job.status) ? 'interrupted' : resumeOnStart === true && job.status === 'paused' ? 'queued' : job.status,
+        // A job saved as running/queued means the engine died without a clean quit (crash, power loss, killed process; a clean stop() saves
+        // 'interrupted', a user's pause saves 'paused'): it also goes back to waiting, and its half files are reused like after "Resume".
+        ...job, resumeRequested: false, speed: 0, status: ['queued', 'running'].includes(job.status) || (resumeOnStart === true && job.status === 'paused') ? 'queued' : job.status,
         sizeKind: job.sizeKind || (job.total > 0 ? job.status === 'completed' || job.transfer?.method === 'parallel-http' ? 'exact' : 'approx' : 'unknown'),
-        error: ['queued', 'running'].includes(job.status) ? m('e.the-app-was-closed-you-can') : job.error
+        error: ['queued', 'running'].includes(job.status) ? null : job.error
       }));
     } catch { /* First launch; no queue yet. */ }
     for (const job of this.jobs) {
@@ -220,8 +222,9 @@ export class DownloadQueue {
       try { fs.writeFileSync(this.metaFile, JSON.stringify({ order: 2 })); } catch { /* retried at the next start */ }
     }
     this.submissions = new SubmissionStore(`${stateFile}.submissions.json`, this.jobs);
-    // Queue ("add to queue") state. The list order is persisted with the jobs; "queue running" is deliberately NOT: after a restart
-    // nothing starts by itself until the user presses "Start queue".
+    // Queue ("add to queue") state. The list order is persisted with the jobs; "queue running" is deliberately NOT. Downloads that were running or
+    // waiting when the engine died, or that the app paused while quitting, are queued again above and server.js pumps them at start;
+    // downloads the user paused, held ("add for later") or that stopped cleanly as 'interrupted' wait for the user.
     this.settingsFile = `${stateFile}.settings.json`;
     this.locale = locale ?? process.env.HYPERNAB_LOCALE ?? ''; // the language of Windows, which 'auto' interface language follows; tests pass their own
     this.defaultAutoRetries = autoRetries;
@@ -1806,8 +1809,9 @@ export class DownloadQueue {
   stop() {
     this.stopping = true;
     for (const job of this.jobs) job.resumeRequested = false;
-    for (const job of this.jobs) if (['running', 'queued'].includes(job.status)) job.status = 'interrupted';
-    for (const job of this.jobs) if (job.status === 'interrupted') { job.speed = 0; this.meter(job).stage('interrupted'); }
+    // Every way the engine ends leaves running/waiting downloads as 'queued' (saved), so the next start runs them again; only a user's pause
+    // stays paused. 'queued' (not 'running') also keeps the aborted workers' catch from marking them failed. 'interrupted' is no longer produced.
+    for (const job of this.jobs) if (['running', 'queued'].includes(job.status)) { job.status = 'queued'; job.speed = 0; this.meter(job).stage('pausing'); }
     for (const controller of this.active.values()) controller.abort();
     this.save();
     try { fs.rmSync(this.cookieDirectory, { recursive: true, force: true }); } catch { /* nothing to remove */ }

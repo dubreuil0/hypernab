@@ -33,7 +33,7 @@ test('aynı gönderim kimliği farklı URL/kalite/ad için kullanılamaz', t => 
 test('sunucu yeniden açılınca eski gönderim yeniden başlamaz', t => {
   const { queue, input, create } = fixture(t); const id = queue.add(input);
   const restored = create();
-  assert.equal(restored.add(input), id); assert.equal(restored.jobs.length, 1); assert.equal(restored.jobs[0].status, 'interrupted');
+  assert.equal(restored.add(input), id); assert.equal(restored.jobs.length, 1); assert.equal(restored.jobs[0].status, 'queued');
 });
 test('liste kaydı kaldırılsa da gönderim günlüğü ikinci iş oluşturmaz; dosyalar korunur', t => {
   const { queue, input, create } = fixture(t); const id = queue.add(input);

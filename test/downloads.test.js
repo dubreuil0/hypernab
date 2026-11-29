@@ -127,10 +127,10 @@ test('doğrudan önizleme dosya oluşturmadan ad ve boyut döndürür', async t 
   assert.equal(forwardedHeaders.Referer, 'https://example.com/watch');
   assert.equal(queue.jobs.length, 0); assert.equal(fs.readdirSync(queue.directory).length, 0);
 });
-test('yeniden açılan uygulama yarım işleri otomatik yeniden başlatmaz', t => {
+test('motor çöküp yeniden açılınca yarım işler sıraya döner, yeniden başlatılmaz (pump başlatır)', t => {
   const queue = fixture(t);
   fs.writeFileSync(queue.stateFile, JSON.stringify([{ id: 'test', url: 'https://example.com/a', status: 'running' }]));
   const reloaded = new DownloadQueue({ directory: queue.directory, stateFile: queue.stateFile, toolsDirectory: queue.toolsDirectory });
-  assert.equal(reloaded.list()[0].status, 'interrupted');
+  assert.equal(reloaded.list()[0].status, 'queued');
   assert.equal(reloaded.active.size, 0);
 });

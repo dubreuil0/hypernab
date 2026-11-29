@@ -67,6 +67,8 @@ globalThis.HypernabText.addLanguage("ar", {
   "app.concurrent.more": "تنزيل أكثر في وقت واحد",
   "app.concurrent": "بحد أقصى",
   "app.concurrent.unit": "تنزيلات في وقت واحد",
+  "app.concurrent.short": "حتى",
+  "app.concurrent.unit.short": "في آن واحد",
   "app.all": "الكل",
   "app.selection": "التحديد",
   "app.selectAllHere": "تحديد كل ما في هذا العرض",
