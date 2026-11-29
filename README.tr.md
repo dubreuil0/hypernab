@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-**Hypernab, Windows için ücretsiz bir indirme yöneticisi ve izlediğin videoyu yakalayan bir tarayıcı eklentisidir.** Dosyaların bilgisayarında kalır: hesap yok, bulut yok, izleme yok.
+**Hypernab, tarayıcıda izlediğin videoyu seçtiğin kalitede tek tıkla bilgisayarına kaydeder.** Videoyu bir tarayıcı eklentisi bulur; ücretsiz bir Windows uygulaması hızlıca ve kaldığı yerden devam edebilerek indirir. Dosyaların bilgisayarında kalır: hesap yok, bulut yok, izleme yok.
 
 **Sürüm:** uygulama 0.22.6 · eklenti 0.12.3 · Windows 10/11 (x64)
 
