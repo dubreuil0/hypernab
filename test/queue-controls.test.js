@@ -21,9 +21,11 @@ async function settled(queue) {
   throw new Error('Worker did not settle.');
 }
 async function writtenPartial(queue, bytes) {
+  const work = path.join(queue.directory, '.hypernab-work'); // unfinished files live in the hidden work folder, never in the download folder
   for (let attempt = 0; attempt < 200; attempt++) {
-    const name = fs.readdirSync(queue.directory).find(name => name.endsWith('.part'));
-    if (name && fs.statSync(path.join(queue.directory, name)).size >= bytes) return;
+    assert.ok(!fs.readdirSync(queue.directory).some(name => name.endsWith('.part')), 'no half file in the download folder');
+    let name; try { name = fs.readdirSync(work).find(name => name.endsWith('.part')); } catch { /* not made yet */ }
+    if (name && fs.statSync(path.join(work, name)).size >= bytes) return;
     await wait(5);
   }
   throw new Error('Expected bytes were not written to the partial file.');
@@ -166,8 +168,8 @@ test('doğrudan dosya duraklatılınca yazılmış byte’lar korunur', async t 
   await writtenPartial(queue, 5);
   queue.pause(id); await settled(queue);
   assert.equal(queue.jobs[0].status, 'paused'); assert.equal(queue.jobs[0].received, 5);
-  const file = fs.readdirSync(queue.directory).find(name => name.endsWith('.part'));
-  assert.equal(fs.readFileSync(path.join(queue.directory, file), 'utf8'), 'first');
+  const work = path.join(queue.directory, '.hypernab-work'), file = fs.readdirSync(work).find(name => name.endsWith('.part'));
+  assert.equal(fs.readFileSync(path.join(work, file), 'utf8'), 'first');
   assert.equal(queue.clearFinished().removed, 0);
 });
 test('tümünü seç görünür listeyle sınırlıdır ve karma checkbox durumu doğru hesaplanır', () => {

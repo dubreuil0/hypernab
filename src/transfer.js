@@ -1,6 +1,7 @@
 import { m } from './messages.js';
 import { setAside } from './leftovers.js';
 import fs from 'node:fs';
+import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { requestRemote } from './network.js';
 import { createHash } from 'node:crypto';
@@ -116,13 +117,15 @@ export function validateRange(response, start, end, total) {
 
 // Checkpoint v2 stores an exact partition plus hashes of committed segments.
 // v1/malformed/changed checkpoints are archived, never guessed or discarded.
-export async function downloadParallel({ url, headers = {}, destination, sourceKey, signal, connections = 8, blockSize = 2 * 1024 * 1024, request = requestRemote, sourceProbe, onProgress = () => {}, verify = async () => {}, overlap = 64, minSplitBytes = 128 * 1024, retryDelay = 250, maxResumeSamples = 12, resumeRetryDelay = 1500, onThrottle = () => {}, throttle = async () => {}, contended = () => false, throughputWindowMs = 3000, plateauHoldMs = 60000, clock = () => performance.now() }) {
+// `workDirectory`: where the half file and its checkpoint live (the hidden work folder, so the download folder shows finished files only);
+// default = next to `destination`, the earlier behaviour. The finished file is linked into `destination` only after verification.
+export async function downloadParallel({ workDirectory = null, url, headers = {}, destination, sourceKey, signal, connections = 8, blockSize = 2 * 1024 * 1024, request = requestRemote, sourceProbe, onProgress = () => {}, verify = async () => {}, overlap = 64, minSplitBytes = 128 * 1024, retryDelay = 250, maxResumeSamples = 12, resumeRetryDelay = 1500, onThrottle = () => {}, throttle = async () => {}, contended = () => false, throughputWindowMs = 3000, plateauHoldMs = 60000, clock = () => performance.now() }) {
   signal?.throwIfAborted();
   const { total, validator } = sourceProbe || await probeRange({ url, headers, signal, request });
   if (!Number.isInteger(overlap) || overlap < 1 || overlap > 4096) throw new Error(m('e.invalid-overlap-size'));
   const maximum = Math.min(Math.max(1, Math.trunc(connections) || 1), 8);
   const window = new AdaptiveWindow(maximum, 2, { plateauHoldMs, contended });
-  const partial = `${destination}.parallel.part`, checkpoint = `${destination}.ranges.json`;
+  const home = workDirectory || path.dirname(destination), partial = path.join(home, `${path.basename(destination)}.parallel.part`), checkpoint = path.join(home, `${path.basename(destination)}.ranges.json`);
   const identity = { version: 2, total, blockSize, sourceKey, validator, overlap };
   let parts = planRanges(total, blockSize).map(p => ({ id: p.index, start: p.start, end: p.end, cursor: p.start, reservedEnd: p.start, state: 'pending', hash: null, leftHash: null }));
   const started = performance.now();
@@ -208,6 +211,7 @@ export async function downloadParallel({ url, headers = {}, destination, sourceK
       if (fs.existsSync(checkpoint)) setAside(checkpoint);
     }
   }
+  if (workDirectory) fs.mkdirSync(home, { recursive: true }); // another download may have just removed an empty work folder
   const file = await fs.promises.open(partial, resume ? 'r+' : 'wx');
   const localAbort = new AbortController(), combined = signal ? AbortSignal.any([signal, localAbort.signal]) : localAbort.signal;
   const resumedBytes = parts.filter(p => p.state === 'done').reduce((sum, p) => sum + p.end - p.start + 1, 0);

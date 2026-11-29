@@ -188,14 +188,15 @@ export function muxArguments(video, tracks, output, preferred = null) {
 // file (the same as `video`, or a .mkv next to it when container is 'mkv'), or false when not possible.
 // Why mkv: VLC switches on a subtitle flagged "default" by itself in a Matroska file, but never in an mp4 (measured with a real window).
 // The picture and sound are copied as they are; an existing .mkv of that name is never overwritten (the mp4 stays then).
-export async function embedSubtitles({ video, tracks, toolsDirectory, signal, preferred = null, container = 'keep' }) {
+// `scratch` (a folder) + `tag` (the job id): the temporary file is made there (the hidden work folder) instead of next to the video.
+export async function embedSubtitles({ video, tracks, toolsDirectory, signal, preferred = null, container = 'keep', scratch = null, tag = '' }) {
   if (!tracks.length || !canEmbed(video)) return false;
   const before = await probeStreams(video, toolsDirectory, signal);
   if (before.subtitle > 0 || before.video < 1) return false; // already has subtitles (or no picture): leave it untouched
   const ext = path.extname(video);
   const finished = container === 'mkv' && ['.mp4', '.m4v', '.mov'].includes(ext.toLowerCase()) && !fs.existsSync(`${video.slice(0, video.length - ext.length)}.mkv`)
     ? `${video.slice(0, video.length - ext.length)}.mkv` : video;
-  const output = `${video}.subtitles.part${path.extname(finished)}`;
+  const output = scratch ? path.join(scratch, `${tag ? `${tag}-` : ''}${path.basename(video)}.subtitles.part${path.extname(finished)}`) : `${video}.subtitles.part${path.extname(finished)}`;
   fs.rmSync(output, { force: true });
   try {
     await run(path.join(toolsDirectory, 'ffmpeg.exe'), muxArguments(video, tracks, output, preferred), signal);

@@ -142,7 +142,8 @@ test('doğrulama başarısızsa standart motora sessiz geçilmez ve dosya tamaml
   queue.extractNative = async () => { throw new Error('Unexpected native fallback'); };
   queue.add({ url: 'https://example.org/watch', engine: 'extractor' }); await settled(queue);
   assert.equal(queue.jobs[0].status, 'failed'); assert.equal(queue.jobs[0].error, 'Bad media');
-  assert.equal(fs.readdirSync(queue.directory).some(name => name.endsWith('.parallel.part')), true);
+  assert.equal(fs.readdirSync(path.join(queue.directory, '.hypernab-work')).some(name => name.endsWith('.parallel.part')), true, 'the half file is in the hidden work folder');
+  assert.equal(fs.readdirSync(queue.directory).some(name => name.endsWith('.parallel.part')), false);
 });
 
 test('doğrudan dosyada farklı mevcut hedefin üzerine yazılmaz; yeni veri de korunur', async t => {
@@ -153,7 +154,7 @@ test('doğrudan dosyada farklı mevcut hedefin üzerine yazılmaz; yeni veri de 
   const target = path.join(queue.directory, `${id}-file.pdf`); fs.writeFileSync(target, 'old');
   queue.resume(id); await settled(queue);
   assert.equal(queue.jobs[0].status, 'failed'); assert.match(queue.jobs[0].error, /farklı/);
-  assert.equal(fs.readFileSync(target, 'utf8'), 'old'); assert.equal(fs.readFileSync(target + '.part', 'utf8'), 'new');
+  assert.equal(fs.readFileSync(target, 'utf8'), 'old'); assert.equal(fs.readFileSync(path.join(queue.directory, '.hypernab-work', `${id}-file.pdf.part`), 'utf8'), 'new'); assert.deepEqual(fs.readdirSync(queue.directory).filter(n => n !== '.hypernab-work'), [`${id}-file.pdf`]);
 });
 test('çalışan akışta Range reddi olursa diğer worker’lar kapanmadan native fallback başlamaz', async t => {
   let readers = 0, fallback = false;
@@ -380,7 +381,7 @@ test('yt-dlp: kaynak degistiyse (boyut farkli) yarim veri kullanilmaz, guvenle b
 test('yt-dlp: eski surumun kimliksiz calisma klasoru guvenilmez, bastan baslanir ve ayrilmis kopyalar temizlenir', async t => {
   const { queue, seen } = resumeFixture(t, () => 1000);
   const id = queue.add({ url: 'https://example.org/watch', engine: 'extractor' }); await settled(queue);
-  const stage = path.join(queue.directory, `${id}.native-stage`); fs.rmSync(path.join(stage, 'resume.json'), { force: true }); // what an earlier version left
+  const stage = path.join(queue.directory, '.hypernab-work', `${id}.native-stage`); fs.rmSync(path.join(stage, 'resume.json'), { force: true }); // what an earlier version left
   fs.mkdirSync(`${stage}.previous-old`); fs.writeFileSync(path.join(`${stage}.previous-old`, 'x.part'), 'old');
   queue.retry(id); await settled(queue);
   assert.equal(queue.jobs[0].status, 'completed', queue.jobs[0].error); assert.equal(seen[1].kept, null);

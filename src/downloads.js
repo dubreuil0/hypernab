@@ -10,7 +10,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { parseRemoteUrl, resolveRemote, safeTitle } from './security.js';
 import { finishedName, knownYear, layoutDirectory } from './file-layout.js';
 import { HistoryStore } from './history.js';
-import { Leftovers, removeSetAside, setAside } from './leftovers.js';
+import { Leftovers, removeSetAside, removeJobWork, removeNoFollow, dropFolderIfEmpty, placeWork, ensureWorkFolder, setAside, WORK_FOLDER } from './leftovers.js';
 import { isFormatId, buildQualityOptions, preferredOptionId } from './quality.js';
 import { sniffPage } from './sniffer.js';
 import os from 'node:os';
@@ -275,7 +275,47 @@ export class DownloadQueue {
   currentDirectory() { return this.settings.downloadDirectory || this.directory; }
   fileLister() {
     const seen = new Map();
-    return dir => { if (!seen.has(dir)) { try { seen.set(dir, fs.readdirSync(dir)); } catch { seen.set(dir, []); } } return seen.get(dir); };
+    // the names in the folder AND in its hidden work folder (a job's unfinished files live there since 0.22.5)
+    const read = folder => { try { return fs.readdirSync(folder); } catch { return []; } };
+    // (set-aside copies `.previous-` are unused by design and never protect a job)
+    return dir => { if (!seen.has(dir)) seen.set(dir, [...read(dir), ...read(path.join(dir, WORK_FOLDER)).filter(name => !name.includes('.previous-'))]); return seen.get(dir); };
+  }
+
+  // Unfinished work (half files, checkpoints, pieces, merge parts) lives in the hidden work folder of the job's folder, so the download
+  // folder shows finished files only. `names` = one group that belongs together; files an earlier version left next to the download are moved
+  // in (rename; on any problem they stay and this attempt works where they are). Answers the folder to use.
+  workPlace(job, names, deepest = 0) { return placeWork(this.dirOf(job), names, { deepest }); }
+  // Is another running download working in this folder? (Then an empty work folder is not removed: it is about to be used.)
+  workBusy(directory, exceptId = null) {
+    const key = path.resolve(directory).toLowerCase();
+    return this.jobs.some(job => job.id !== exceptId && this.active.has(job.id) && path.resolve(this.dirOf(job)).toLowerCase() === key);
+  }
+  dropEmptyWork(directory, exceptId = null) { if (!this.workBusy(directory, exceptId)) dropFolderIfEmpty(path.join(directory, WORK_FOLDER)); }
+
+  // Old versions kept paused/queued/failed jobs' unfinished files next to the download. Once per start they are moved into the work folder
+  // (rename only, never a delete). Running jobs are skipped: their own attempt places their files.
+  moveLegacyWork() {
+    const listings = new Map(), moved = [];
+    for (const job of this.jobs) {
+      if (this.active.has(job.id) || !['paused', 'queued', 'held', 'failed', 'interrupted'].includes(job.status)) continue;
+      const directory = this.dirOf(job), id = job.id.toLowerCase();
+      if (!path.isAbsolute(directory)) continue;
+      if (!listings.has(directory)) { try { listings.set(directory, fs.readdirSync(directory)); } catch { listings.set(directory, []); } }
+      const groups = new Map();
+      const add = (key, ...names) => groups.set(key, [...(groups.get(key) || []), ...names]);
+      for (const name of listings.get(directory)) {
+        const lower = name.toLowerCase();
+        if (!(lower.startsWith(`${id}-`) || lower.startsWith(`${id}.`) || lower === `hls-${id}`) || lower.includes('.previous-') || lower.endsWith('.tmp')) continue;
+        if (lower.endsWith('.parallel.part')) { const base = name.slice(0, -'.parallel.part'.length); add(base, `${base}.parallel.part`, `${base}.ranges.json`, ...(lower.startsWith(`${id}.stream-`) ? [base] : [])); }
+        else if (lower.endsWith('.ranges.json')) { const base = name.slice(0, -'.ranges.json'.length); add(base, `${base}.parallel.part`, `${base}.ranges.json`, ...(lower.startsWith(`${id}.stream-`) ? [base] : [])); }
+        else if (lower.startsWith(`${id}.stream-`) || lower.includes('.merge.part.') || lower.endsWith('.part') || lower === `hls-${id}` || lower === `${id}.native-stage`) add(name, name);
+      }
+      for (const [, names] of groups) {
+        const unique = [...new Set(names)];
+        if (placeWork(directory, unique, { deepest: 80 }) !== directory) moved.push(...unique);
+      }
+    }
+    return moved.length;
   }
 
   location(id) {
@@ -299,12 +339,13 @@ export class DownloadQueue {
       let known = [];
       try { known = this.history.directories(); } catch { /* an unreadable history means fewer folders, never more deletions */ }
       // An unreadable history throws out of finished(): without it nothing may be judged, so nothing is deleted.
-      return { directories: [this.settings.downloadDirectory, this.directory, ...this.jobs.map(job => this.dirOf(job)), ...known], jobs: this.jobs, finished: ids => this.history.finishedIds(ids) };
+      return { directories: [this.settings.downloadDirectory, this.directory, ...this.jobs.map(job => this.dirOf(job)), ...known], jobs: this.jobs, finished: ids => this.history.finishedIds(ids), busy: directory => this.workBusy(directory) };
     });
   }
   sweepLeftovers() {
     return this.sweeping ||= (async () => {
       try {
+        try { this.moveLegacyWork(); } catch { /* the files stay where they are and resume from there */ }
         const result = await this.leftoverFinder().sweep();
         // One-time migration message: only for what an earlier version left next to the downloads. Every routine deletion is silent.
         if (result.oldBytes > 0) this.cleanupNotice = { id: randomUUID(), bytes: (this.cleanupNotice?.bytes || 0) + result.oldBytes };
@@ -315,7 +356,10 @@ export class DownloadQueue {
   }
   ackCleanupNotice(input) { if (this.cleanupNotice && this.cleanupNotice.id === input?.id) this.cleanupNotice = null; return { ok: true }; }
   // The set-aside parts of one job, after it completed and verified, was cancelled, or was removed unfinished. Only that job's, by exact id.
-  dropSetAsideParts(job) { try { removeSetAside(this.dirOf(job), job.id); } catch { /* best effort */ } }
+  // Also everything else the job still has in the work folder (a finished job needs none of it; cancelled/removed jobs never will).
+  dropSetAsideParts(job) {
+    try { removeSetAside(this.dirOf(job), job.id, { dropEmpty: false }); removeJobWork(this.dirOf(job), job.id, { dropEmpty: false }); this.dropEmptyWork(this.dirOf(job), job.id); } catch { /* best effort */ }
+  }
 
   async historyPage(input) {
     this.archiveCompleted(); // imports completed records from older versions once, without scanning downloads
@@ -368,10 +412,12 @@ export class DownloadQueue {
       if (!path.isAbsolute(directory) || !fs.existsSync(directory)) return;
       for (const name of fs.readdirSync(directory)) {
         const lower = name.toLowerCase();
-        if (!(lower.startsWith(`${id}-`) || lower.startsWith(`${id}.`)) || name === job.file) continue;
-        try { fs.rmSync(path.join(directory, name), { recursive: true, force: true }); } catch { /* a file still in use is removed at the next start */ }
+        if (!(lower.startsWith(`${id}-`) || lower.startsWith(`${id}.`) || lower === `hls-${id}`) || name === job.file) continue;
+        removeNoFollow(path.join(directory, name)); // a link is unlinked, never followed
       }
-      removeSetAside(directory, job.id); // its set-aside parts in the hidden work folder
+      removeSetAside(directory, job.id, { dropEmpty: false });
+      removeJobWork(directory, job.id, { dropEmpty: false }); // everything of this job in the hidden work folder (0.22.5)
+      this.dropEmptyWork(directory, job.id);
     } catch { /* best effort */ }
   }
 
@@ -381,7 +427,7 @@ export class DownloadQueue {
     if (['completed', 'cancelled'].includes(job.status)) return true;
     // Failed work with partial data remains protected until explicitly cancelled.
     const id = job.id.toLowerCase();
-    return !(job.received > 0) && !files.some(name => name.toLowerCase().startsWith(`${id}-`) || name.toLowerCase().startsWith(`${id}.`));
+    return !(job.received > 0) && !files.some(name => name.toLowerCase().startsWith(`${id}-`) || name.toLowerCase().startsWith(`${id}.`) || name.toLowerCase() === `hls-${id}`);
   }
 
   validateIds(ids) {
@@ -847,7 +893,7 @@ export class DownloadQueue {
       let embedded = false, note = null;
       if (mode === 'embed' || mode === 'both') {
         if (!canEmbed(video)) note = m('e.a-subtitle-could-not-be-embedded');
-        else { try { const finished = await embedSubtitles({ video, tracks: found, toolsDirectory: this.toolsDirectory, signal: combined, preferred: this.subtitleLanguage(), container: this.settings.subtitleContainer }); embedded = Boolean(finished); if (finished && finished !== video) { video = finished; job.file = path.basename(finished); } } catch { embedded = false; } if (!embedded) note = m('e.the-subtitles-could-not-be-embedded'); }
+        else { try { const finished = await embedSubtitles({ video, tracks: found, toolsDirectory: this.toolsDirectory, signal: combined, preferred: this.subtitleLanguage(), container: this.settings.subtitleContainer, scratch: ensureWorkFolder(path.dirname(video)), tag: job.id }); embedded = Boolean(finished); if (finished && finished !== video) { video = finished; job.file = path.basename(finished); } } catch { embedded = false; } if (!embedded) note = m('e.the-subtitles-could-not-be-embedded'); }
       }
       // 'both': the file carries every track, and the leading (default) one is also written next to it: players such as Windows Media Player
       // and Films & TV ignore tracks inside an mp4 but load a same-named .srt on their own (VLC does too).
@@ -858,6 +904,7 @@ export class DownloadQueue {
       if (!signal.aborted) job.subtitleResult = { mode: 'none', note: m('e.there-was-a-problem-adding-the') };
     } finally {
       try { fs.rmSync(directory, { recursive: true, force: true }); } catch { /* temp copies only */ }
+      try { this.dropEmptyWork(this.dirOf(job), job.id); } catch { /* best effort */ }
       delete job.subtitlePending;
     }
   }
@@ -1233,9 +1280,14 @@ export class DownloadQueue {
   // Size and validator of the half-written file of this job, if one is on disk.
   savedSourceIdentity(job) {
     try {
-      const name = fs.readdirSync(this.dirOf(job)).find(n => n.startsWith(`${job.id}-`) && n.endsWith('.ranges.json'));
-      const identity = name ? JSON.parse(fs.readFileSync(path.join(this.dirOf(job), name), 'utf8')).identity : null;
-      return identity?.total > 0 ? { total: identity.total, validator: identity.validator } : null;
+      // the work folder first; a checkpoint an earlier version left next to the download is read too
+      for (const folder of [path.join(this.dirOf(job), WORK_FOLDER), this.dirOf(job)]) {
+        let name; try { name = fs.readdirSync(folder).find(n => n.startsWith(`${job.id}-`) && n.endsWith('.ranges.json')); } catch { continue; }
+        if (!name) continue;
+        const identity = JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8')).identity;
+        return identity?.total > 0 ? { total: identity.total, validator: identity.validator } : null;
+      }
+      return null;
     } catch { return null; }
   }
 
@@ -1358,6 +1410,7 @@ export class DownloadQueue {
       const isVideo = isVideoFile(filename, probe.contentType);
       const result = await downloadParallel({
         throttle: this.limiters.get(job.id), connections: this.settings.maxConnections,
+        workDirectory: this.workPlace(job, [`${filename}.parallel.part`, `${filename}.ranges.json`]),
         url: job.url, headers: this.requestHeaders(job, job.url), sourceProbe: probe, signal, request: this.rangeRequestFor(job),
         // Keyed to the first address: a refreshed address of the same file (same size and validator, checked again by samples) resumes the bytes already on disk.
         sourceKey: createHash('sha256').update(`${job.originUrl || job.url}|direct`).digest('hex'),
@@ -1417,7 +1470,7 @@ export class DownloadQueue {
     }
     const filename = this.outputName(job, url.href, contentType);
     const destination = path.join(this.dirOf(job), filename);
-    const partial = `${destination}.part`;
+    const partial = path.join(this.workPlace(job, [`${filename}.part`]), `${filename}.part`);
     if (fs.existsSync(partial)) {
       setAside(partial); // hidden work folder; removed by the program (leftovers.js)
       job.notice = m('e.this-direct-file-is-downloading-again');
@@ -1435,6 +1488,7 @@ export class DownloadQueue {
       }, callback);
     }});
     try {
+      fs.mkdirSync(path.dirname(partial), { recursive: true });
       await pipeline(response, progress, fs.createWriteStream(partial), { signal });
       signal.throwIfAborted();
       if (job.total && job.received !== job.total) throw new Error(m('e.the-file-was-downloaded-incompletely'));
@@ -1544,7 +1598,7 @@ export class DownloadQueue {
     this.phase(job, 'downloading');
     recordRecovery(job, 'hls-selected');
     const started = performance.now();
-    const result = await downloadHls({ sources, directory: this.dirOf(job), toolsDirectory: this.toolsDirectory, signal,
+    const result = await downloadHls({ sources, directory: this.workPlace(job, [`hls-${job.id}`], 80), toolsDirectory: this.toolsDirectory, signal,
       request: this.rangeRequestFor(job), headersFor: url => this.requestHeaders(job, url), spawn: this.processSpawner,
       connections: this.settings.maxConnections, throttle: this.limiters.get(job.id), stagingName: `hls-${job.id}`, // pieces survive a pause, a restart and a retry
       onPhase: phase => this.phase(job, phase),
@@ -1588,7 +1642,10 @@ export class DownloadQueue {
     }
     const filename = `${job.id}-${safeTitle(job.title)}.${plan.extension}`;
     const destination = path.join(this.dirOf(job), filename);
-    const files = sources.map((source, index) => sources.length === 1 ? destination : path.join(this.dirOf(job), `${job.id}.stream-${index}.${source.ext}`));
+    // Each half file (and, with separate video and sound, each finished stream file) lives in the hidden work folder.
+    const streamNames = sources.map((source, index) => sources.length === 1 ? filename : `${job.id}.stream-${index}.${source.ext}`);
+    const homes = streamNames.map(name => this.workPlace(job, sources.length === 1 ? [`${name}.parallel.part`, `${name}.ranges.json`] : [name, `${name}.parallel.part`, `${name}.ranges.json`]));
+    const files = sources.map((source, index) => sources.length === 1 ? destination : path.join(homes[index], streamNames[index]));
     const controller = new AbortController();
     const combined = AbortSignal.any([signal, controller.signal]);
     const started = performance.now();
@@ -1614,7 +1671,7 @@ export class DownloadQueue {
       throttle: this.limiters.get(job.id),
       url: source.url, headers: headers[index], sourceProbe: probes[index], request: this.rangeRequestFor(job),
       sourceKey: createHash('sha256').update(`${job.url}|${source.format_id || 'single'}`).digest('hex'),
-      destination: files[index], signal: combined, connections: Math.max(1, Math.floor(maxConnections / sources.length)),
+      destination: files[index], workDirectory: homes[index], signal: combined, connections: Math.max(1, Math.floor(maxConnections / sources.length)),
       onThrottle: (host, ms) => this.budget.cooldown(host, ms), contended: () => this.budget.waitingOthers(job.id) > 0,
       onProgress: value => progress(index, value),
       verify: async (file, verifySignal) => {
@@ -1636,7 +1693,8 @@ export class DownloadQueue {
     let publication = { reusedExisting: results[0].reusedExisting, sha256: results[0].sha256 };
     if (sources.length === 2) {
       this.phase(job, 'merging');
-      const merged = path.join(this.dirOf(job), `${job.id}-${safeTitle(job.title)}.merge.part.${plan.extension}`);
+      const mergedName = `${job.id}-${safeTitle(job.title)}.merge.part.${plan.extension}`;
+      const merged = path.join(this.workPlace(job, [mergedName]), mergedName);
       if (fs.existsSync(merged)) setAside(merged);
       await this.mediaMerger(files, merged, this.toolsDirectory, signal);
       this.phase(job, 'verifying');
@@ -1672,7 +1730,10 @@ export class DownloadQueue {
 
   async extractNativeStage(job, signal, selectedFormat, info, slots, release) {
     const caps = this.capabilities();
-    const staging = path.join(this.dirOf(job), `${job.id}.native-stage`);
+    // yt-dlp makes all its intermediates (.part, .ytdl, .fNNN, .temp, merge files) next to its `-o` file, i.e. inside this stage folder,
+    // which lives in the hidden work folder: nothing of it shows in the download folder.
+    const stageHome = this.workPlace(job, [`${job.id}.native-stage`], 80);
+    const staging = path.join(stageHome, `${job.id}.native-stage`);
     let stagedOutput = null;
     signal.throwIfAborted();
     // A paused or interrupted download keeps its work folder, and the media engine carries on from its own half-written files. That is only
@@ -1684,12 +1745,12 @@ export class DownloadQueue {
       formats: sources.map(source => ({ id: source.format_id ?? null, size: Number.isSafeInteger(source.filesize) ? source.filesize : null })) };
     const identityFile = path.join(staging, 'resume.json');
     let resumed = false;
-    for (const name of fs.readdirSync(this.dirOf(job))) if (name.startsWith(`${job.id}.native-stage.previous-`)) fs.rmSync(path.join(this.dirOf(job), name), { recursive: true, force: true }); // copies an older version set aside
+    for (const folder of new Set([this.dirOf(job), stageHome])) { let names = []; try { names = fs.readdirSync(folder); } catch { /* none */ } for (const name of names) if (name.startsWith(`${job.id}.native-stage.previous-`)) removeNoFollow(path.join(folder, name)); } // copies an older version set aside
     if (fs.existsSync(staging)) {
       try { resumed = JSON.stringify(JSON.parse(fs.readFileSync(identityFile, 'utf8'))) === JSON.stringify(identity); } catch { resumed = false; }
       if (!resumed) fs.rmSync(staging, { recursive: true, force: true });
     }
-    if (!resumed) { fs.mkdirSync(staging); fs.writeFileSync(identityFile, JSON.stringify(identity)); }
+    if (!resumed) { fs.mkdirSync(staging, { recursive: true }); fs.writeFileSync(identityFile, JSON.stringify(identity)); }
     job.transfer = { method: 'yt-dlp', phase: 'downloading', connections: slots, resumeSupported: true, resumedFromPartial: resumed };
     this.phase(job, 'downloading');
     const nativeProgress = new NativeProgress(info);

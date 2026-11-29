@@ -33,7 +33,7 @@ test('pattern: only <jobId>-<name>.previous-<uuid>', () => {
   for (const name of [`${id}-a.mp4.previous-${u}.part`, `${id}-a.mp4.previous-x`, `${id}-a.mp4.previous-`, `${id}-a.mp4.previous${u}`, `a.mp4.previous-${u}`, `${id}.previous-${u}`, `${id}.native-stage.previous-${u}`, 'film.mp4.parallel.part', `${id}-film.mp4`, `${id}-a.mp4.previous-${u}x`]) assert.ok(!LEFTOVER_PATTERN.test(name), name);
 });
 
-test('set-aside goes to the hidden work folder of the same folder, byte for byte, with the same name', t => {
+test('set-aside goes to the hidden work folder of the same folder, byte for byte, with the same name', async t => {
   const { downloads, work } = fixture(t);
   const id = randomUUID(), half = path.join(downloads, `${id}-film.mp4.parallel.part`), checkpoint = path.join(downloads, `${id}-film.mp4.ranges.json`);
   fs.writeFileSync(half, Buffer.from([1, 2, 3, 255])); fs.writeFileSync(checkpoint, '{"identity":1}');
@@ -43,7 +43,10 @@ test('set-aside goes to the hidden work folder of the same folder, byte for byte
   assert.match(path.basename(a), new RegExp(`^${id}-film\\.mp4\\.parallel\\.part\\.previous-[0-9a-f-]{36}$`)); assert.ok(LEFTOVER_PATTERN.test(path.basename(b)));
   assert.deepEqual(fs.readFileSync(a), Buffer.from([1, 2, 3, 255])); assert.equal(fs.readFileSync(b, 'utf8'), '{"identity":1}');
   assert.equal(fs.readdirSync(downloads).filter(n => n.includes('.previous-')).length, 0);
-  if (process.platform === 'win32') assert.match(spawnSync('attrib', [work], { encoding: 'utf8' }).stdout, /\bH\b/, 'the work folder carries the hidden attribute');
+  if (process.platform === 'win32') { // the attribute is set by a background process
+    for (let i = 0; i < 200 && !/\bH\b/.test(spawnSync('attrib', [work], { encoding: 'utf8' }).stdout); i++) await delay(25);
+    assert.match(spawnSync('attrib', [work], { encoding: 'utf8' }).stdout, /\bH\b/, 'the work folder carries the hidden attribute');
+  }
 });
 
 test('a completed and verified job loses only its own set-aside parts', async t => {

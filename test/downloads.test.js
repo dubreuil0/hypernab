@@ -59,8 +59,10 @@ test('eksik dosyayı tamamlandı saymaz ve alınmış veriyi korur', async t => 
   queue.add({ url: 'https://example.com/a', engine: 'direct' });
   await settled(queue);
   assert.equal(queue.list()[0].status, 'failed');
-  assert.equal(fs.readdirSync(queue.directory).length, 1);
-  assert.equal(fs.readFileSync(path.join(queue.directory, fs.readdirSync(queue.directory)[0]), 'utf8'), 'short');
+  const work = path.join(queue.directory, '.hypernab-work'); // the half file is kept in the hidden work folder; the download folder shows nothing
+  assert.deepEqual(fs.readdirSync(queue.directory), ['.hypernab-work']);
+  assert.equal(fs.readdirSync(work).length, 1);
+  assert.equal(fs.readFileSync(path.join(work, fs.readdirSync(work)[0]), 'utf8'), 'short');
 });
 test('geçici hata kullanıcıya yansımadan program tarafından kendiliğinden yeniden denenir', async t => {
   let attempts = 0;
