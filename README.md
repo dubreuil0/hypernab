@@ -2,7 +2,7 @@
 
 [Türkçe](README.tr.md)
 
-**Hypernab saves the video you are watching in your browser, in the quality you pick, with one click.** A browser extension finds the video; a free Windows app downloads it fast and can resume. Your files stay on your PC: no account, no cloud, no tracking.
+**Hypernab downloads the video you are watching in your browser, in the quality you pick, with one click.** A browser extension finds the video; a free Windows app fetches it fast and picks up where it stopped if interrupted. Your files stay on your PC: no account, no cloud, no tracking.
 
 **Version:** app 0.22.6 · extension 0.12.3 · Windows 10/11 (x64)
 
