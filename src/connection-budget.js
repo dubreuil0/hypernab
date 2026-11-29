@@ -158,4 +158,9 @@ export class AdaptiveWindow {
     this.target = floor; this.ceiling = floor; this.holdUntil = now + this.plateauHoldMs; this.plateaus++; this.healthy = 0; this.#lowered();
   }
   failure() { this.target = Math.max(1, Math.floor(this.target / 2)); this.healthy = 0; this.reductions++; this.#lowered(); }
+  // The server said it will not serve more parallel streams (429/503): this download never opens more than `count` again.
+  limitTo(count) {
+    const next = Math.max(1, Math.min(this.maximum, Math.trunc(count) || 1)); if (next === this.maximum && this.target <= next) return;
+    this.maximum = next; this.target = Math.min(this.target, next); this.healthy = 0; this.reductions++; this.#lowered();
+  }
 }

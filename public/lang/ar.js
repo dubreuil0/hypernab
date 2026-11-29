@@ -315,6 +315,7 @@ globalThis.HypernabText.addLanguage("ar", {
   "app.ev.native": "تم التحويل إلى محرّك الوسائط القياسي",
   "app.ev.auto": "أُعيدت محاولة التنزيل تلقائيًا",
   "app.ev.observed": "أول قياس للنقل",
+  "app.ev.limit": "الخادم يحدّ الاتصالات: عدد أقل من الاتصالات",
   "app.why.network": "مشكلة اتصال مؤقتة",
   "app.why.http": "استجابة مؤقتة من الخادم",
   "app.why.incomplete": "جزء مفقود",

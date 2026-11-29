@@ -315,6 +315,7 @@ globalThis.HypernabText.addLanguage("es", {
   "app.ev.native": "Cambio al motor multimedia estándar",
   "app.ev.auto": "Descarga reintentada automáticamente",
   "app.ev.observed": "Primera medición de transferencia",
+  "app.ev.limit": "El servidor limita las conexiones: se usan menos",
   "app.why.network": "problema temporal de conexión",
   "app.why.http": "respuesta temporal del servidor",
   "app.why.incomplete": "parte faltante",

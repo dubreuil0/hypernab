@@ -48,7 +48,7 @@ export async function recoverRead(operation, { signal, retries = 2, maxElapsedMs
   } finally { limit.stop(); }
 }
 
-const events = new Set(['resolve', 'source-refresh', 'probe-retry', 'fast-selected', 'hls-selected', 'hls-retry', 'native-selected', 'automatic-retry', 'transfer-observed']);
+const events = new Set(['resolve', 'source-refresh', 'probe-retry', 'fast-selected', 'hls-selected', 'hls-retry', 'native-selected', 'automatic-retry', 'transfer-observed', 'connection-limit']);
 const reasons = new Set(['network', 'http', 'incomplete', 'range', 'source-refused', 'protocol']);
 export function recordRecovery(job, event, detail = {}) {
   if (!events.has(event)) return;

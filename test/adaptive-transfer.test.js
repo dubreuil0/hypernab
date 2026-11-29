@@ -71,15 +71,15 @@ test('429 yanıtı bağlantıları azaltır ve sınırlı tekrar ile kurtarılı
   const result = await downloadParallel({ url: 'https://example.com/a', destination: file, sourceKey: 'key', request, retryDelay: 1, onThrottle: () => cooldowns++ });
   assert.ok(result.reductions > 0); assert.equal(cooldowns, 1); assert.deepEqual(fs.readFileSync(file), bytes);
 });
-test('sürekli 429 en fazla üç denemeden sonra durur', async t => {
+test('sürekli 429 tek bağlantıda sınırlı süre sonra durur (eski iletiyle)', async t => {
   const file = destination(t); let attempts = 0;
   const good = source();
   const request = async (...args) => {
     if (args[2].Range === 'bytes=0-0') return good(...args);
     attempts++; return { response: Object.assign(Readable.from([]), { statusCode: 429, headers: { 'retry-after': '0' } }) };
   };
-  await assert.rejects(downloadParallel({ url: 'https://example.com/a', destination: file, sourceKey: 'key', request, connections: 1, retryDelay: 1 }), RateLimitedError);
-  assert.equal(attempts, 3); assert.equal(fs.existsSync(file), false);
+  await assert.rejects(downloadParallel({ url: 'https://example.com/a', destination: file, sourceKey: 'key', request, connections: 1, retryDelay: 1, rateGiveUpMs: 100 }), RateLimitedError);
+  assert.ok(attempts >= 2 && attempts < 200); assert.equal(fs.existsSync(file), false);
 });
 test('Last-Modified değişimi yalnızca ETag kontrolüne bırakılmaz', async t => {
   const file = destination(t);

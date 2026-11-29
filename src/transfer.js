@@ -119,7 +119,7 @@ export function validateRange(response, start, end, total) {
 // v1/malformed/changed checkpoints are archived, never guessed or discarded.
 // `workDirectory`: where the half file and its checkpoint live (the hidden work folder, so the download folder shows finished files only);
 // default = next to `destination`, the earlier behaviour. The finished file is linked into `destination` only after verification.
-export async function downloadParallel({ workDirectory = null, url, headers = {}, destination, sourceKey, signal, connections = 8, blockSize = 2 * 1024 * 1024, request = requestRemote, sourceProbe, onProgress = () => {}, verify = async () => {}, overlap = 64, minSplitBytes = 128 * 1024, retryDelay = 250, maxResumeSamples = 12, resumeRetryDelay = 1500, onThrottle = () => {}, throttle = async () => {}, contended = () => false, throughputWindowMs = 3000, plateauHoldMs = 60000, clock = () => performance.now() }) {
+export async function downloadParallel({ workDirectory = null, url, headers = {}, destination, sourceKey, signal, connections = 8, blockSize = 2 * 1024 * 1024, request = requestRemote, sourceProbe, onProgress = () => {}, verify = async () => {}, overlap = 64, minSplitBytes = 128 * 1024, retryDelay = 250, maxResumeSamples = 12, resumeRetryDelay = 1500, onThrottle = () => {}, onLimit = () => {}, rateWaitMax = 120000, rateGiveUpMs = 240000, throttle = async () => {}, contended = () => false, throughputWindowMs = 3000, plateauHoldMs = 60000, clock = () => performance.now() }) {
   signal?.throwIfAborted();
   const { total, validator } = sourceProbe || await probeRange({ url, headers, signal, request });
   if (!Number.isInteger(overlap) || overlap < 1 || overlap > 4096) throw new Error(m('e.invalid-overlap-size'));
@@ -216,6 +216,7 @@ export async function downloadParallel({ workDirectory = null, url, headers = {}
   const localAbort = new AbortController(), combined = signal ? AbortSignal.any([signal, localAbort.signal]) : localAbort.signal;
   const resumedBytes = parts.filter(p => p.state === 'done').reduce((sum, p) => sum + p.end - p.start + 1, 0);
   const active = new Map(); let peak = 0, networkActive = 0, splits = 0, failure = null, phase = 'downloading';
+  let limitSeen = false, refusedSince = null, lastRound = -Infinity, rounds = 0, pauseUntil = 0;
   let lastTime = performance.now(), lastBytes = networkBytes;
   let nextId = parts.reduce((max, p) => Math.max(max, p.id), -1) + 1;
   function save() {
@@ -255,7 +256,17 @@ export async function downloadParallel({ workDirectory = null, url, headers = {}
         owner.end = midpoint - 1; parts.push(part); splits++; save();
       }
     }
-    if (part) part.state = 'active'; return part;
+    if (part) {
+      part.state = 'active';
+      // The server limited us (it may count requests, not only streams): fewer, longer requests. Only after a limit signal;
+      // a pending neighbour joins this part (a part that fails is requested again from its start, so the length stays bounded).
+      if (limitSeen) for (;;) {
+        const next = parts.find(p => p.state === 'pending' && p.start === part.end + 1);
+        if (!next || next.end - part.start + 1 > blockSize * 16) break;
+        part.end = next.end; parts.splice(parts.indexOf(next), 1);
+      }
+    }
+    return part;
   }
   async function readDisk(start, length) {
     // The download handle may be write-only, so a short-lived read handle is used.
@@ -301,6 +312,22 @@ export async function downloadParallel({ workDirectory = null, url, headers = {}
       if (!onDisk || !onDisk.equals(Buffer.concat(chunks))) throw changed();
     } finally { response?.destroy(); }
   }
+  // A 429/503 arrived. The first refusal of a burst (requests asked before it was handled) lowers the cap (the streams that were running, or half) and sets a pause
+  // for new requests (Retry-After, at least a growing back-off); later refusals of the same burst only wait with it.
+  function limited(error, effectiveUrl, others, askedAt) {
+    const now = performance.now();
+    refusedSince ??= now;
+    if (error.retryAfter > rateWaitMax) throw error;
+    if (askedAt < lastRound) return; // asked before this burst was handled
+    lastRound = now; rounds++; limitSeen = true;
+    const wait = Math.min(rateWaitMax, Math.max(error.retryAfter ?? 0, Math.min(10000, retryDelay * 4 * 2 ** Math.min(rounds - 1, 6))));
+    if (window.maximum === 1 && now - refusedSince + wait > rateGiveUpMs) throw error;
+    const before = window.maximum;
+    window.limitTo(others > 0 && others < before ? others : Math.floor(before / 2));
+    pauseUntil = Math.max(pauseUntil, now + wait);
+    const host = new URL(effectiveUrl).hostname;
+    onThrottle(host, wait); onLimit({ connections: window.maximum, previous: before, waitMs: wait, status: error.status });
+  }
   async function worker(part) {
     for (let attempt = 0; ; attempt++) {
       combined.throwIfAborted(); let response, counted = false, effectiveUrl = url;
@@ -310,6 +337,7 @@ export async function downloadParallel({ workDirectory = null, url, headers = {}
       try {
         const h = { ...headers, Range: `bytes=${requestStart}-${requestEnd}` }; if (validator) h['If-Range'] = validator.value;
         const reply = await request(url, combined, h); response = reply.response; effectiveUrl = String(reply.url || url);
+        checkStatus(response); refusedSince = null; rounds = 0; // a refused request is not a stream: it never counts as a connection
         throughput(); networkActive++; counted = true; peak = Math.max(peak, networkActive);
         progress(true);
         let foreign = foreignValidator(response, validator), foreignChecked = false;
@@ -355,7 +383,14 @@ export async function downloadParallel({ workDirectory = null, url, headers = {}
         await file.sync(); part.hash = await hashRange(partial, part.start, part.end, combined);
         part.state = 'done'; save(); throughput(); window.sample(part.end - part.start + 1, performance.now() - attemptStart); return;
       } catch (error) {
-        response?.destroy(); part.cursor = part.start; part.reservedEnd = part.start; throughput(); window.failure();
+        response?.destroy(); part.cursor = part.start; part.reservedEnd = part.start; throughput();
+        if (error instanceof RateLimitedError && !combined.aborted) {
+          // Not a failure of the part: the server allows fewer parallel streams. Lower this download's cap, put the part back and let
+          // the dispatcher wait; only a refusal that lasts with a single connection ends the download (see `limited`).
+          limited(error, effectiveUrl, networkActive - (counted ? 1 : 0), attemptStart);
+          part.state = 'pending'; return;
+        }
+        window.failure();
         if (combined.aborted || error instanceof RangeUnsupportedError || error instanceof SourceChangedError || error instanceof SourceExpiredError || error instanceof IntegrityError || attempt >= 2) throw error;
         if (error instanceof RemoteResponseError && (!error.retryable || error.retryAfter > 30000)) throw error;
         const wait = Math.max(retryDelay * (attempt + 1), error instanceof RemoteResponseError ? error.retryAfter ?? 0 : 0);
@@ -369,6 +404,13 @@ export async function downloadParallel({ workDirectory = null, url, headers = {}
     progress(true);
     while (true) {
       combined.throwIfAborted();
+      const paused = pauseUntil - performance.now();
+      if (paused > 0) { // the server asked for a break: no new request until it is over (running streams carry on)
+        const wake = new AbortController(), sleeping = delay(paused, null, { signal: AbortSignal.any([combined, wake.signal]) }).catch(() => {});
+        await Promise.race([sleeping, ...active.values()]); wake.abort(); combined.throwIfAborted();
+        if (failure) { await Promise.allSettled(active.values()); throw failure; }
+        continue;
+      }
       while (active.size < window.target) {
         const part = claim(); if (!part) break;
         const task = worker(part).catch(error => { failure ||= error; localAbort.abort(error); }).finally(() => active.delete(part.id));

@@ -315,6 +315,7 @@ globalThis.HypernabText.addLanguage("de", {
   "app.ev.native": "Zur Standard-Medien-Engine gewechselt",
   "app.ev.auto": "Download automatisch wiederholt",
   "app.ev.observed": "Erste Übertragungsmessung",
+  "app.ev.limit": "Server begrenzt die Verbindungen: weniger Verbindungen",
   "app.why.network": "vorübergehendes Verbindungsproblem",
   "app.why.http": "vorübergehende Serverantwort",
   "app.why.incomplete": "fehlendes Teil",

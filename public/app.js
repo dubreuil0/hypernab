@@ -255,7 +255,7 @@ function buildRow(job) {
       details.append(el('div', 'job-file', transferFacts.join(' · ')));
     }
     if (job.recovery?.length && expandedJobs.has(job.id)) {
-      const eventNames = { resolve: T('app.ev.resolve'), 'source-refresh': T('app.ev.refresh'), 'probe-retry': T('app.ev.probe'), 'fast-selected': T('app.ev.fast'), 'hls-selected': T('app.ev.hls'), 'hls-retry': T('app.ev.hlsRetry'), 'native-selected': T('app.ev.native'), 'automatic-retry': T('app.ev.auto'), 'transfer-observed': T('app.ev.observed') };
+      const eventNames = { resolve: T('app.ev.resolve'), 'source-refresh': T('app.ev.refresh'), 'probe-retry': T('app.ev.probe'), 'fast-selected': T('app.ev.fast'), 'hls-selected': T('app.ev.hls'), 'hls-retry': T('app.ev.hlsRetry'), 'native-selected': T('app.ev.native'), 'automatic-retry': T('app.ev.auto'), 'transfer-observed': T('app.ev.observed'), 'connection-limit': T('app.ev.limit') };
       const reasonNames = { network: T('app.why.network'), http: T('app.why.http'), incomplete: T('app.why.incomplete'), range: T('app.why.range'), 'source-refused': T('app.why.refused'), protocol: T('app.why.protocol') };
       for (const item of job.recovery.slice(-6)) {
         if (!eventNames[item.event]) continue;

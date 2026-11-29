@@ -1234,7 +1234,7 @@ export class DownloadQueue {
       if (job.status !== 'running') return;
       // The user never sees "try again": a transient failure is retried by the program itself (twice at most, each time from a fresh
       // resolve). Only a problem that retrying cannot fix (DRM, private/removed video, full disk, unsupported) is shown as failed.
-      const fatal = error instanceof RemoteResponseError || /DRM|desteklenm|geçersiz|bulunamad|Seçtiğin kalite|yetki|ENOSPC|EACCES|EPERM|private|unavailable|not available|Sign in|copyright|removed|404|değişti/i.test(`${error.code || ''} ${error.message}`);
+      const fatal = (error instanceof RemoteResponseError && !(error instanceof RateLimitedError)) || /DRM|desteklenm|geçersiz|bulunamad|Seçtiğin kalite|yetki|ENOSPC|EACCES|EPERM|private|unavailable|not available|Sign in|copyright|removed|404|değişti/i.test(`${error.code || ''} ${error.message}`);
       if (!fatal && !this.stopping && (job.autoRetries || 0) < this.settings.autoRetries) { job.autoRetries = (job.autoRetries || 0) + 1; recordRecovery(job, 'automatic-retry', { attempt: job.autoRetries }); job.status = 'queued'; job.error = null; job.speed = 0; return; }
       job.status = 'failed'; job.error = String(error.message).replace(/https?:\/\/[^\s]+/g, m('e.link')); // saved text carries no address
     }).finally(() => {
@@ -1416,6 +1416,7 @@ export class DownloadQueue {
         sourceKey: createHash('sha256').update(`${job.originUrl || job.url}|direct`).digest('hex'),
         destination: path.join(this.dirOf(job), filename),
         onThrottle: (host, ms) => this.budget.cooldown(host, ms), contended: () => this.budget.waitingOthers(job.id) > 0,
+        onLimit: detail => recordRecovery(job, 'connection-limit', { status: detail.status, connections: detail.connections, delayMs: detail.waitMs }),
         onProgress: progress => this.updateTransfer(job, progress),
         verify: async (file, verifySignal) => {
           await this.verifyOutput(job, file, probe.total, isVideo ? { requireVideo: true, requireAudio: false } : null, verifySignal);

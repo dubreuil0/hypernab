@@ -58,3 +58,4 @@ Most accept `firefox` / `chrome` arguments; the default is both. Browsers run he
 - `float-e2e.js` on Firefox has shown a rare "Browser wait timeout" at the very end; a rerun passes.
 - Two real-browser checks must not share one engine: every script starts its own on a free port.
 - If the privacy check flags a fake Windows path in a test, use a neutral one such as `D:\LocalData`.
+- `plateau.test.js` "contended … peak" expects ≥5 connections from a timed fake server; under a heavily loaded full run it was seen at 4 (2 of 8 runs, 29 Nov 2026). Alone and with 6 copies in parallel it passed 120/120 on both 0.22.4 and 0.22.5, so treat a single failure as timing and rerun before suspecting the window logic.
