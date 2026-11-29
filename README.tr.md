@@ -8,13 +8,10 @@
 
 ## Ne yapar?
 
-- **Hızlı ve kaldığı yerden süren indirme.** Dosya aynı anda birkaç parça hâlinde iner; duraklatma ya da bağlantı kopmasından sonra kaldığı yerden devam eder.
 - **Oynattığın videoyu yakalar.** Tarayıcıda bir video oynat, çıkan **İndir** düğmesine tıkla ve kaliteyi seç. Videoda birden çok ses ya da altyazı varsa onları da sen seçersin.
-- **Herhangi bir bağlantıya sağ tıkla → Hypernab ile indir.** Her dosyada ve desteklenen her tarayıcıda çalışır.
+- **Herhangi bir bağlantıya sağ tıkla → Hypernab ile indir.** Her dosyada çalışır.
 - **Birçok bağlantı bir arada.** En çok 100 bağlantı yapıştır ya da bir oynatma listesinden istediğin bölümleri ekle.
-- **Senin yönettiğin bir liste.** Aynı anda kaç indirme çalışacağını seç, indirmeleri sonraya zamanla, sürükleyip kendi sıranı ver, geçmişte ara.
-- **Kendi kendine toparlanır.** Geçici hatalar yeniden denenir; çökme, güncelleme ya da elektrik kesintisinden sonra indirmeler sürer; bağlantı sayısını sınırlayan sunucularda indirme düşmek yerine yavaşlayarak devam eder.
-- **İndirme klasörünü temiz tutar.** Bitmemiş parçalar gizli bir çalışma klasöründe durur; dosya ancak bitip denetlenince görünür. Eski sürümlerin artıkları silinir.
+- **Senin yönettiğin bir liste.** Aynı anda kaç indirme çalışacağını seç, duraklat ve sürdür, indirmeleri sonraya zamanla, kendi sıranı ver, geçmişte ara.
 - **Senin dilin, senin görünümün.** İngilizce, Türkçe, İspanyolca, Almanca, Fransızca, Rusça, Portekizce ve Arapça; açık ve koyu tema.
 
 ## Başlarken
@@ -27,7 +24,7 @@
 
    İlk açılışta uygulama doğru mağaza sayfasını açmayı önerir. Tarayıcı, kendi “Ekle” düğmesine basmanı her zaman ister.
 
-**Kullanım:** bir video oynat, yanındaki **İndir** hapına tıkla ve kaliteyi seç. Ya da bir bağlantıya sağ tıkla ve **Hypernab ile indir**i seç. Araç çubuğundaki Hypernab simgesine tıklamak yakalamayı açar ya da kapatır.
+**Kullanım:** bir video oynat, yanındaki **İndir** düğmesine tıkla ve kaliteyi seç. Ya da bir bağlantıya sağ tıkla ve **Hypernab ile indir**i seç. Araç çubuğundaki Hypernab simgesine tıklamak yakalamayı açar ya da kapatır.
 
 ## Kısaca gizlilik
 
@@ -44,24 +41,23 @@ Windows 10 ya da 11 (64 bit). Gerisi (yt-dlp, FFmpeg, ffprobe) kurulumla birlikt
 
 ## Bilmekte fayda var
 
-- Her sitede çalışması garanti değildir; siteler değişir. Eklentinin ayarlar sayfasındaki düğme, çerez ve sorgu bilgisi içermeyen bir teşhis raporu kopyalar.
+- Her sitede çalışması garanti değildir; siteler değişir. Eklentinin ayarlar sayfasındaki düğme, bir şey ters gidince paylaşabileceğin bir rapor kopyalar (çerez içermez).
 - Sayfanın yalnızca videonun üstüne çizdiği altyazılar yakalanamaz.
 - Çeviriler henüz ana dili konuşan kişilerce gözden geçirilmedi.
 
 <details>
 <summary><b>Özellikler hakkında ayrıntılar</b></summary>
 
-- **İndirme listesi.** Varsayılan düzen **Yoğun**dur (indirme başına tek satır); Kompakt ve Normal, Ayarlar → Genel → Düzen'de durur. “Aynı anda en fazla [N] indirme” bir kutu ve bir sayıdır (1–20); tik kalkarsa her indirme başlar. Duraklatma hiçbir şeyi silmez. İptal yalnızca o indirmenin yarım dosyalarını siler. Listeden kaldırmak dosyalara dokunmaz ve kısa süre geri alınabilir. “Sonra ekle”, henüz başlamayan bir indirme ekler; Sürdür onu başlatır. Zamanlayıcı seçilen saatte her şeyi sürdürür. **Başarısızları yeniden dene** başarısız her indirmeyi yeniden başlatır.
-- **Ayarlar.** Tek sütun; her ayarın açıklaması görünür, bir arama kutusu var, her şey kendiliğinden kaydolur ve her bölümde “Varsayılana döndür” bulunur.
-- **Parçalar ve sınırlar.** Bağlantı sayısı duruma göre ayarlanır; hız sınırı çalışan indirmeye hemen uygulanır. Sunucu “çok fazla bağlantı” dediğinde (HTTP 429/503) o indirme daha az bağlantı kullanır, sunucunun istediği kadar bekler ve inmiş her parçayı korur.
-- **Otomatik toparlanma.** Geçici hatalardan sonra sınırlı, iptal edilebilir yeniden denemeler; yalnızca bozuk kısım yeniden iner. İnen ya da sırada bekleyen indirmeler, uygulama nasıl kapanmış olursa olsun (güncelleme, çökme, elektrik kesintisi) bir sonraki açılışta sürer. Duraklatılanlar duraklatılmış kalır. Yakalanan bir videonun indirme adresinin süresi dolarsa uygulama videonun sayfasından yenisini alır ve dosya aynıysa kayıtlı parçadan devam eder.
-- **Temiz klasör.** Bitmemiş parçalar (`.part`, `.ranges.json`, akış parçaları) indirme klasörü içindeki gizli `.hypernab-work` klasöründe durur. Eski `.previous-…` artıkları yeni sürümün ilk açılışında silinir ve açılan yer bir kez gösterilir. İndirme motoru gözetlenir; durursa birkaç saniyede yeniden başlatılır.
-- **Akışlar ve denetimler.** HLS ve ayrı görüntü/ses akışları FFmpeg ile birleştirilir, ffprobe ile doğrulanır. Dosyalar gerçek adıyla kaydedilir, boyut ve yapı denetlenir; Windows'un “internetten indirildi” işareti eklenir. Var olan dosyaların üzerine hiçbir zaman yazılmaz.
-- **Ses ve altyazı.** Oynatıcıda çalan ses önceden seçilir; ses dili tercihi de seçebilirsin. Altyazı varsayılan olarak videoya gömülür; yan `.srt`, ikisi birden ya da hiçbiri de seçilebilir. İstersen video mkv olarak kaydedilir; böylece VLC varsayılan altyazıyı kendiliğinden açar.
-- **Birden çok bağlantı.** Bağlantı kutusunun yanındaki düğme her satıra bir bağlantı olacak şekilde en çok 100 bağlantı alır. İstersen (Ayarlar → Masaüstü, varsayılan kapalı) uygulama, penceresi öne gelince panoda bulduğu bağlantıları eklemeyi önerir.
-- **Klasörler ve adlar.** Her alfabede güvenli Windows dosya adları. Tek bir anahtar yeni indirmeleri Video, Music, Images, Documents, Archives, Programs ve Other klasörlerine ayırır (inmiş dosyalar taşınmaz).
-- **Tepsi.** Toplam hız, “aynı anda” ayarı ve indirme başına bir satır içeren hızlı panel; birini ya da hepsini duraklat/sürdür.
-- **Kaynakları az kullanır.** Bulanıklık, büyük gölge ya da bitmeyen animasyon yok; ana pencere yalnızca gösterilince kurulur.
+- **İndirme listesi.** Varsayılan olarak indirme başına tek satır; Kompakt ve Normal düzenler Ayarlar → Genel → Düzen'de. Aynı anda kaç indirme çalışacağını sınırlayabilirsin (1–20). Duraklatma hiçbir şeyi silmez. İptal yalnızca o indirmenin bitmemiş dosyalarını siler. Listeden kaldırmak dosyalarına dokunmaz ve kısa süre geri alınabilir. “Sonra ekle”, bir indirmeyi başlatmadan ekler. İstersen seçtiğin saatte her şeyi başlatabilir, başarısız indirmelerin hepsini tek tıkla yeniden deneyebilirsin.
+- **Ayarlar.** Her ayarın açıklamasıyla tek sayfa, bir arama kutusu, kendiliğinden kaydetme ve her bölüm için “Varsayılana döndür” düğmesi. Hız sınırı da koyabilirsin.
+- **Bir şey ters giderse.** Kısa süreli hatalar kendiliğinden yeniden denenir. Çalışan ya da sırada bekleyen indirmeler uygulama bir sonraki açılışında yeniden başlar. Duraklatılanlar duraklatılmış kalır. Yakalanan bir videonun adresinin süresi dolarsa uygulama yenisini alır ve devam eder.
+- **Temiz klasör.** Bitmemiş dosyalar indirme klasöründe gözden uzak tutulur; dosya ancak bitince görünür. Var olan dosyaların üzerine hiçbir zaman yazılmaz.
+- **Ses ve altyazı.** Oynatıcıda çalan ses önceden seçilir, ses dilini de seçebilirsin. Altyazı varsayılan olarak videonun içine konur; ayrı bir altyazı dosyası, ikisi birden ya da hiçbiri de seçilebilir. İstersen video MKV olarak kaydedilir; böylece VLC varsayılan altyazıyı kendiliğinden gösterir.
+- **Birden çok bağlantı.** Bağlantı kutusunun yanındaki düğme her satıra bir bağlantı olacak şekilde en çok 100 bağlantı alır. İstersen (Ayarlar → Masaüstü, varsayılan kapalı) uygulama panoda bulduğu bağlantıları eklemeyi önerir.
+- **Klasörler ve adlar.** Dosya adları her alfabede Windows için güvenlidir. Tek bir anahtar yeni indirmeleri Video, Music, Images, Documents, Archives, Programs ve Other klasörlerine ayırır. Zaten sahip olduğun dosyalar taşınmaz.
+- **Tepsi.** Toplam hızı, “aynı anda” ayarını ve indirme başına bir satırı gösteren küçük panel. Birini ya da hepsini duraklat veya sürdür.
+- **Bilgisayarını yormaz.** Ağır efektler yok; ana pencere yalnızca açınca kurulur.
+- **Akışlar.** Görüntü ve sesi ayrı parçalar hâlinde gelen videolar kendiliğinden birleştirilir ve denetlenir; Windows'un “internetten indirildi” işareti eklenir.
 
 </details>
 

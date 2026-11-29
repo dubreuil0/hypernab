@@ -8,13 +8,10 @@
 
 ## What it does
 
-- **Fast downloads that resume.** A file is downloaded in several pieces at once, and carries on from where it stopped after a pause or a lost connection.
-- **Catches the video you are playing.** Play a video in your browser, click the **Download** button that appears, and choose the quality. If the video has several sounds or subtitles, you choose those too.
-- **Right-click any link → Download with Hypernab.** Works for any file, in every supported browser.
+- **Catches the video you are playing.** Play a video in your browser, click the **Download** button that appears and choose the quality. If the video has several sounds or subtitles, you choose those too.
+- **Right-click any link → Download with Hypernab.** Works for any file.
 - **Many links at once.** Paste up to 100 links, or add the episodes you want from a playlist.
-- **A list you control.** Choose how many downloads run at the same time, schedule them to start later, drag them into your own order, and search your history.
-- **Recovers by itself.** Temporary errors are retried, downloads continue after a crash, an update or a power cut, and servers that limit connections are handled by slowing down instead of failing.
-- **Keeps your download folder clean.** Unfinished parts stay in a hidden work folder, and the file appears only when it is finished and checked. Leftovers from older versions are removed.
+- **A list you control.** Choose how many downloads run at the same time, pause and resume, schedule downloads for later, put them in your own order and search your history.
 - **Your language, your look.** English, Turkish, Spanish, German, French, Russian, Portuguese and Arabic; light and dark theme.
 
 ## Get started
@@ -27,7 +24,7 @@
 
    On a first start the app offers to open the right store page for you. The browser always asks you to press its own “Add” button.
 
-**Using it:** play a video, click the **Download** pill next to it and choose a quality. Or right-click a link and choose **Download with Hypernab**. Click the Hypernab icon in the browser toolbar to turn capture on or off.
+**Using it:** play a video, click the **Download** button next to it and choose a quality. Or right-click a link and choose **Download with Hypernab**. Click the Hypernab icon in the browser toolbar to turn catching on or off.
 
 ## Privacy in short
 
@@ -44,24 +41,23 @@ Windows 10 or 11 (64-bit). Everything else (yt-dlp, FFmpeg, ffprobe) comes with 
 
 ## Good to know
 
-- It does not work on every site; sites change. The extension's settings page has a button that copies a diagnostic report (without cookies or query strings).
-- Subtitles that a page only draws over the video cannot be captured.
-- The translations have not been reviewed by native speakers yet.
+- It does not work on every site; sites change. The extension's settings page has a button that copies a report you can share when something fails (it contains no cookies).
+- Subtitles that a page only draws over the video cannot be caught.
+- The translations have not been checked by native speakers yet.
 
 <details>
 <summary><b>More about the features</b></summary>
 
-- **Download list.** The default layout is **Dense** (one line per download); Compact and Normal are in Settings → General → Layout. “At most [N] downloads at once” is a tick box and a number (1–20); unticked, every download starts. A pause keeps everything. Cancelling deletes only that download's half-written files. Removing entries from the list never deletes files and can be undone for a short while. “Add for later” adds a download that simply does not start yet; Resume starts it. The scheduler resumes everything at a chosen time. **Retry failed** restarts every failed download.
-- **Settings.** One column with every setting's description in view, a search box, automatic saving, and a "Reset to defaults" button per section.
-- **Segments and limits.** The number of connections adapts; a speed limit applies to a running download at once. When a server answers “too many connections” (HTTP 429/503), that download uses fewer connections, waits as the server asks and keeps every finished part.
-- **Automatic recovery.** Limited, cancellable retries after temporary errors; only the damaged part is downloaded again. Downloads that were running or waiting continue at the next start, however the app was closed (updated, crashed, power loss). Paused downloads stay paused. If the download address of a captured video has expired, the app fetches a fresh one from the video's page and continues from the saved part when the file is the same.
-- **A clean folder.** Unfinished parts (`.part`, `.ranges.json`, stream pieces) live in a hidden `.hypernab-work` folder inside the download folder. Old `.previous-…` leftovers are removed at the first start of a new version and the freed space is shown once. The engine that downloads is watched and restarted within seconds if it stops.
-- **Streams and checks.** HLS and separate picture/sound streams are merged with FFmpeg and verified with ffprobe. Files are saved under their real name and checked for size and structure; Windows' “downloaded from the internet” mark is added. Existing files are never overwritten.
-- **Sound and subtitles.** The sound playing in the player is preselected; you can also choose a sound language. Subtitles are embedded in the video by default; you can also write a side `.srt`, both, or none. Optionally the video is saved as mkv so VLC opens the default subtitle by itself.
-- **Several links.** The button next to the link box takes up to 100 links, one per line. Optionally (Settings → Desktop, off by default) the app offers to add links it finds in the clipboard when its window gets focus.
-- **Folders and names.** Safe Windows file names in any alphabet. One switch sorts new downloads into Video, Music, Images, Documents, Archives, Programs and Other folders (files already downloaded are never moved).
-- **Tray.** A quick panel with total speed, the “at the same time” setting and one line per download; pause or resume one or all.
-- **Light on resources.** No blur, big shadows or endless animation; the main window is only built when shown.
+- **Download list.** One line per download by default; Compact and Normal layouts are in Settings → General → Layout. You can limit how many downloads run at the same time (1–20). Pausing keeps everything. Cancelling deletes only that download's unfinished files. Removing entries from the list never deletes your files and can be undone for a short while. “Add for later” adds a download without starting it. You can also start everything at a time you choose, and retry all failed downloads in one click.
+- **Settings.** One page with a description for every setting, a search box, automatic saving and a “Reset to defaults” button for each section. You can also set a speed limit.
+- **If something goes wrong.** Short errors are retried by themselves. Downloads that were running or waiting start again the next time the app opens. Paused downloads stay paused. If the address of a captured video has expired, the app gets a new one and carries on.
+- **A clean folder.** Unfinished files are kept out of sight in your download folder, and a file appears only when it is finished. Existing files are never overwritten.
+- **Sound and subtitles.** The sound playing in the player is preselected, and you can choose a sound language. Subtitles are put inside the video by default; you can also get a separate subtitle file, both, or none. Optionally the video is saved as MKV so VLC shows the default subtitle by itself.
+- **Several links.** The button next to the link box takes up to 100 links, one per line. Optionally (Settings → Desktop, off by default) the app offers to add links it finds in the clipboard.
+- **Folders and names.** File names are always safe for Windows, in any alphabet. One switch sorts new downloads into Video, Music, Images, Documents, Archives, Programs and Other folders. Files you already have are never moved.
+- **Tray.** A small panel with the total speed, the “at the same time” setting and one line per download. Pause or resume one or all.
+- **Light on your PC.** No heavy effects, and the main window is only built when you open it.
+- **Streams.** Videos that come in separate picture and sound parts are joined and checked automatically, and Windows' “downloaded from the internet” mark is added.
 
 </details>
 
