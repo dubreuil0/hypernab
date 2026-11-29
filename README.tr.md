@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-**Hypernab, tarayıcıda izlediğin videoyu seçtiğin kalitede tek tıkla bilgisayarına indirir.** Videoyu bir tarayıcı eklentisi bulur, ücretsiz bir Windows uygulaması hızla indirir; indirme kesilirse kaldığı yerden sürer. Dosyaların bilgisayarında kalır: hesap yok, bulut yok, izleme yok.
+**Hypernab, web sayfalarındaki videoları yakalayıp indiren ücretsiz bir Windows uygulaması ve tarayıcı eklentisidir.** Dosyaların bilgisayarında kalır: hesap yok, bulut yok, izleme yok.
 
 **Sürüm:** uygulama 0.22.6 · eklenti 0.12.3 · Windows 10/11 (x64)
 
