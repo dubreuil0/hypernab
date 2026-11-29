@@ -5,7 +5,7 @@ Nothing is published without the owner's approval. Show the verification results
 ## App (GitHub Release + auto-update)
 
 1. Stop any Hypernab started from `dist\` (installed copies are not touched).
-2. Bump the version: `package.json`, the **two root** `"version"` lines at the top of `package-lock.json` (never a dependency's version), and the version line in `README.md` / `README.tr.md` (`app X · extension Y`).
+2. Bump the version: `package.json`, the **two root** `"version"` lines at the top of `package-lock.json` (never a dependency's version), and the version line in `README.md` / `README.tr.md` (`app X · extension Y`). Add the new version at the top of `CHANGELOG.md` and `CHANGELOG.tr.md` (date, extension version, 1–3 plain bullets, link to the release page); update the README "What it does" list if a user-visible feature changed.
 3. Verify:
    ```powershell
    npm test
