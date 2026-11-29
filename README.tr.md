@@ -2,91 +2,112 @@
 
 [English](README.md)
 
-Windows için yerel indirme yöneticisi ve Firefox, Chrome, Edge, Brave ve Opera için medya yakalama eklentisi. İndirmeler bilgisayarında kalır; hesap, bulut veya izleme yoktur.
+**Hypernab, Windows için ücretsiz bir indirme yöneticisi ve izlediğin videoyu yakalayan bir tarayıcı eklentisidir.** Dosyaların bilgisayarında kalır: hesap yok, bulut yok, izleme yok.
 
 **Sürüm:** uygulama 0.22.6 · eklenti 0.12.3 · Windows 10/11 (x64)
 
-## Özellikler
+## Ne yapar?
 
-- **Hızlı indirme:** parçalı ve uyarlanabilir bağlantı sayısıyla indirme, kaldığı yerden devam, hız sınırı (çalışan indirmeye de anında uygulanır).
-- **İstediğin her dosya:** tarayıcıda bir bağlantıya sağ tıkla ve **Hypernab ile indir**'i seç, ya da bağlantıları uygulamaya yapıştır (**Birden çok bağlantı ekle**, ya da isteğe bağlı pano önerisi). Dosya gerçek adıyla kaydedilir, parçalara bölünerek hızlandırılır, boyutu ve yapısı (zip, pdf, program, resim...) doğrulanır ve Windows'un "internetten indirildi" işareti eklenir. Hypernab tarayıcının kendi indirmelerini arkandan devralmaz.
+- **Hızlı ve kaldığı yerden süren indirme.** Dosya aynı anda birkaç parça hâlinde iner; duraklatma ya da bağlantı kopmasından sonra kaldığı yerden devam eder.
+- **Oynattığın videoyu yakalar.** Tarayıcıda bir video oynat, çıkan **İndir** düğmesine tıkla ve kaliteyi seç. Videoda birden çok ses ya da altyazı varsa onları da sen seçersin.
+- **Herhangi bir bağlantıya sağ tıkla → Hypernab ile indir.** Her dosyada ve desteklenen her tarayıcıda çalışır.
+- **Birçok bağlantı bir arada.** En çok 100 bağlantı yapıştır ya da bir oynatma listesinden istediğin bölümleri ekle.
+- **Senin yönettiğin bir liste.** Aynı anda kaç indirme çalışacağını seç, indirmeleri sonraya zamanla, sürükleyip kendi sıranı ver, geçmişte ara.
+- **Kendi kendine toparlanır.** Geçici hatalar yeniden denenir; çökme, güncelleme ya da elektrik kesintisinden sonra indirmeler sürer; bağlantı sayısını sınırlayan sunucularda indirme düşmek yerine yavaşlayarak devam eder.
+- **İndirme klasörünü temiz tutar.** Bitmemiş parçalar gizli bir çalışma klasöründe durur; dosya ancak bitip denetlenince görünür. Eski sürümlerin artıkları silinir.
+- **Senin dilin, senin görünümün.** İngilizce, Türkçe, İspanyolca, Almanca, Fransızca, Rusça, Portekizce ve Arapça; açık ve koyu tema.
 
-- **İndirme listesi:** zamanlama (belirlediğin saatte hepsini sürdür), sürükleyerek sıralama, aynı anda kaç indirme çalışacağına genel sınır ve "Sonra ekle" (yalnızca hemen başlamayan indirme; Sürdür onu duraklatılmış gibi başlatır).
-- **Otomatik toparlanma:** geçici sunucu hatalarında, kopmalarda ve eksik verilerde sınırlı ve iptal edilebilir yeniden deneme; yalnızca bozuk parça yeniden indirilir. HLS indirmelerinde duraklatma, yeniden başlatma ve yeniden deneme bitmiş parçaları korur; yalnızca eksikler indirilir.
-- **Akışlar:** HLS ve ayrı görüntü/ses akışları FFmpeg ile birleştirilir; sonuç ffprobe ile doğrulanır.
-- **Alt yazı:** oynatıcıdan veya akıştan yakalanan alt yazı videoya gömülür ve varsayılan alt yazı ayrıca aynı adla `.srt` olarak yanına yazılır; böylece VLC, Media Player ve Films & TV kendiliğinden gösterir. Adı olmayan alt yazı dosyalarının dili 30 dilde içindeki kelimelerden anlaşılır; eski kod sayfalarındaki dosyalar (Windows-125x, GBK, Shift_JIS, EUC-KR, Big5, UTF-16...) doğru okunur. Ayarlar'dan yalnız gömme, yalnız yan dosya ya da kapalı seçilebilir.
-- **Dil:** uygulama ve eklenti İngilizce, Türkçe, İspanyolca, Almanca, Fransızca, Rusça, Portekizce ve Arapça (sağdan sola) gelir. Varsayılan olarak Windows'un dilini izler (uygulamada o dilin metni yoksa İngilizce); Ayarlar'dan seçilir.
-- **Dil tercihleri:** Ayarlar'dan varsayılan altyazı dili (varsayılan: arayüz dili) ve ses dili seçilir. Sayfa kendi altyazısını söylediyse o kazanır; seçtiğin dilde parça yoksa hiçbiri işaretlenmez. Ses, altyazı diline bağlı değildir: oynatıcıda çalan ses, yoksa ayardaki ses tercihi, yoksa sitenin varsayılanı seçilir ve panelde yazılır.
-- **Altyazılı video biçimi:** mp4 içindeki gömülü altyazıyı VLC kendiliğinden açmaz (yan `.srt` dosyasını açar). İstersen Ayarlar'dan "mkv olarak kaydet" seçilir: video kayıpsız mkv'ye kopyalanır ve VLC varsayılan altyazıyı kendisi açar. Varsayılan: mp4 kalır.
-- **Oynatma listeleri:** listeyi görüp istediğin bölümleri indirme listesine ekleme (sürdürünce başlarlar).
-- **Birden çok bağlantı:** bağlantı kutusunun yanındaki düğme, her satıra bir bağlantı olacak şekilde en çok 100 bağlantı alır. Dosya tarayıcı indirmesi gibi alınır (gerçek ad, boyut ve yapı doğrulanır); sayfa medya motoruna en iyi kaliteyle gider; listede olanlar atlanır. İstersen (Ayarlar > Masaüstü, varsayılan kapalı) uygulama, penceresi öne gelince panoda bulduğu bağlantıları eklemeyi önerir; pano yalnızca bu açıkken okunur, hiçbir şey saklanmaz veya gönderilmez.
-- **Akıllı adlandırma ve klasörleme:** her alfabede güvenli Windows dosya adları, isteğe bağlı klasör düzeni; mevcut dosyalar üzerine yazılmaz. Her şey Windows gibi tek indirme klasörüne iner; Ayarlar'daki tek bir anahtar yeni indirmeleri Video, Music, Images, Documents, Archives, Programs ve Other klasörlerine ayırır (indirilmiş dosyalar hiçbir zaman taşınmaz).
-- **Geçmiş:** listeden kaldırsan da silinmeyen, aranabilir geçmiş. Listeden kaldırmak dosyaları hiçbir zaman silmez ve kısa bir süre geri alınabilir.
-- **Tepsi hızlı paneli:** toplam hız ve ilk işler; tekli ve toplu duraklat/sürdür.
-- **Arayüz:** koyu, açık ve sistem teması; dört vurgu rengi; küçük/normal/büyük yazı; kompakt veya normal liste. Düşük donanımda akıcı kalması için bulanıklık, büyük gölge ve sürekli animasyon kullanılmaz.
+## Başlarken
 
-## Kurulum
+1. **Kurulum dosyasını indir:** [son sürümden](../../releases/latest) `Hypernab-Setup-<sürüm>.exe`.
+2. **Çalıştır.** Kurulum dosyası henüz kod imzalı değil; Windows “bilinmeyen yayıncı” uyarısı gösterebilir: **Daha fazla bilgi → Yine de çalıştır**.
+3. **Tarayıcı eklentisini ekle:**
+   - Chrome, Edge, Brave, Opera ve diğer Chromium tabanlı tarayıcılar: [Chrome Web Store](https://chromewebstore.google.com/detail/decnigdaajpbapbcaieefjnjapeombpb)
+   - Firefox: [Firefox Eklentileri](https://addons.mozilla.org/en-US/firefox/addon/hypernab-video-catcher/)
 
-1. [Sürümler](../../releases) sayfasından `Hypernab-Setup-<sürüm>.exe` dosyasını indir ve çalıştır.
-2. Kurulum henüz **kod imzalı değildir**; Windows "bilinmeyen yayıncı" uyarısı gösterebilir.
-3. Kurulum Node.js, yt-dlp ve FFmpeg'i kendi içinde getirir; ayrıca bir şey kurman gerekmez.
+   İlk açılışta uygulama doğru mağaza sayfasını açmayı önerir. Tarayıcı, kendi “Ekle” düğmesine basmanı her zaman ister.
 
-### İstediğin her dosyayı indirme
+**Kullanım:** bir video oynat, yanındaki **İndir** hapına tıkla ve kaliteyi seç. Ya da bir bağlantıya sağ tıkla ve **Hypernab ile indir**i seç. Araç çubuğundaki Hypernab simgesine tıklamak yakalamayı açar ya da kapatır.
 
-Bir sayfadaki bağlantıya sağ tıkla ve **Hypernab ile indir**'i seç. Bu kadar: tarayıcıda hiçbir şey duraklatılmaz, bekletilmez ya da izlenmez; bu yüzden her tarayıcıda aynı çalışır. O tek adresin çerezleri yalnızca o tıklamada, yalnızca o adres için okunur, yalnızca bilgisayarındaki uygulamaya gider ve hiç kaydedilmez. Sonuç araç çubuğu simgesinde kısa süre görünür ("OK" ya da "!" ve nedeni ipucunda); uygulama kapalıysa video düğmesindeki gibi açılır. Yakalama kapalıyken öğe gizlenir.
+## Kısaca gizlilik
 
-Eklenti `downloads` izni istemez. Dosya yerine bir web sayfasına giden bağlantı açık bir nedenle reddedilir.
+- Her şey bilgisayarında çalışır. Uygulama yalnızca `127.0.0.1` adresini dinler.
+- Hesap yok, telemetri yok. İstediğin indirmeler (ve kapatabileceğin, GitHub'daki yeni sürüm denetimi) dışında hiçbir yere bir şey gönderilmez.
+- Tarayıcı çerezleri yalnızca sen tıklayınca, yalnızca o tek adres için okunur; bellekte tutulur, hiç kaydedilmez.
+- DRM korumalı içerik aşılmaz.
 
-### Eklenti
+Tam politika: [PRIVACY.tr.md](PRIVACY.tr.md).
 
-Eklenti iki mağazada da var: [Chrome Web Store](https://chromewebstore.google.com/detail/decnigdaajpbapbcaieefjnjapeombpb) (Chrome, Edge, Brave, Opera ve diğer tüm Chromium tabanlı tarayıcılar) ve [Firefox Eklentileri](https://addons.mozilla.org/en-US/firefox/addon/hypernab-video-catcher/). Yeni kurulumda uygulama bir kez doğru mağaza sayfasını açmayı önerir; sonra **Ayarlar**'ın en üstündeki satırdır. Tarayıcı, bir uygulamanın eklentiyi sessizce eklemesine izin vermez: mağaza sayfasında ekle düğmesine bas.
+## Gereksinimler
 
-Geliştirme için eklenti kaynaktan derlenir: `npm run build:extensions` komutu `build/extensions` altında Firefox ve Chromium paketlerini üretir. Chromium olanı tarayıcının eklentiler sayfasından (Geliştirici modu → *Paketlenmemiş öğe yükle* → `build/extensions/chromium`), Firefox olanı `about:debugging#/runtime/this-firefox` → *Geçici eklenti yükle* → `build/extensions/firefox/manifest.json` ile yüklenir.
+Windows 10 ya da 11 (64 bit). Gerisi (yt-dlp, FFmpeg, ffprobe) kurulumla birlikte gelir.
 
-**Ayarlar**'ın en üstündeki satır, eklentinin uygulamaya ulaşıp ulaşmadığını gösterir; ulaşmadıysa onarmayı önerir.
+## Bilmekte fayda var
 
-**Kullanım:** Açılır pencere yoktur. Araç çubuğundaki Hypernab simgesine **tıklamak yakalamayı açar/kapatır** (kapalıyken simge gri olur ve üstünde kırmızı çapraz çizgi görünür; sayfada düğme ve panel çıkmaz, hiçbir şey kaydedilmez). **Sağ tıklayınca** menü açılır: *Hypernab'ı aç*, *Bu sayfayı incele*, *Videoları yakala*, *Ayarlar ve teşhis*. Bir bağlantıda sağ tık *Hypernab ile indir* gösterir. Video oynayınca sayfada çıkan **İndir** düğmesi asıl indirme yeridir.
+- Her sitede çalışması garanti değildir; siteler değişir. Eklentinin ayarlar sayfasındaki düğme, çerez ve sorgu bilgisi içermeyen bir teşhis raporu kopyalar.
+- Sayfanın yalnızca videonun üstüne çizdiği altyazılar yakalanamaz.
+- Çeviriler henüz ana dili konuşan kişilerce gözden geçirilmedi.
 
-## Güncelleme
+<details>
+<summary><b>Özellikler hakkında ayrıntılar</b></summary>
 
-Uygulama açıldıktan kısa süre sonra yeni sürüm olup olmadığına bir kez bakar. Tepsi menüsündeki **Güncellemeleri denetle** ile elle de denetleyebilirsin.
+- **İndirme listesi.** Varsayılan düzen **Yoğun**dur (indirme başına tek satır); Kompakt ve Normal, Ayarlar → Genel → Düzen'de durur. “Aynı anda en fazla [N] indirme” bir kutu ve bir sayıdır (1–20); tik kalkarsa her indirme başlar. Duraklatma hiçbir şeyi silmez. İptal yalnızca o indirmenin yarım dosyalarını siler. Listeden kaldırmak dosyalara dokunmaz ve kısa süre geri alınabilir. “Sonra ekle”, henüz başlamayan bir indirme ekler; Sürdür onu başlatır. Zamanlayıcı seçilen saatte her şeyi sürdürür. **Başarısızları yeniden dene** başarısız her indirmeyi yeniden başlatır.
+- **Ayarlar.** Tek sütun; her ayarın açıklaması görünür, bir arama kutusu var, her şey kendiliğinden kaydolur ve her bölümde “Varsayılana döndür” bulunur.
+- **Parçalar ve sınırlar.** Bağlantı sayısı duruma göre ayarlanır; hız sınırı çalışan indirmeye hemen uygulanır. Sunucu “çok fazla bağlantı” dediğinde (HTTP 429/503) o indirme daha az bağlantı kullanır, sunucunun istediği kadar bekler ve inmiş her parçayı korur.
+- **Otomatik toparlanma.** Geçici hatalardan sonra sınırlı, iptal edilebilir yeniden denemeler; yalnızca bozuk kısım yeniden iner. İnen ya da sırada bekleyen indirmeler, uygulama nasıl kapanmış olursa olsun (güncelleme, çökme, elektrik kesintisi) bir sonraki açılışta sürer. Duraklatılanlar duraklatılmış kalır. Yakalanan bir videonun indirme adresinin süresi dolarsa uygulama videonun sayfasından yenisini alır ve dosya aynıysa kayıtlı parçadan devam eder.
+- **Temiz klasör.** Bitmemiş parçalar (`.part`, `.ranges.json`, akış parçaları) indirme klasörü içindeki gizli `.hypernab-work` klasöründe durur. Eski `.previous-…` artıkları yeni sürümün ilk açılışında silinir ve açılan yer bir kez gösterilir. İndirme motoru gözetlenir; durursa birkaç saniyede yeniden başlatılır.
+- **Akışlar ve denetimler.** HLS ve ayrı görüntü/ses akışları FFmpeg ile birleştirilir, ffprobe ile doğrulanır. Dosyalar gerçek adıyla kaydedilir, boyut ve yapı denetlenir; Windows'un “internetten indirildi” işareti eklenir. Var olan dosyaların üzerine hiçbir zaman yazılmaz.
+- **Ses ve altyazı.** Oynatıcıda çalan ses önceden seçilir; ses dili tercihi de seçebilirsin. Altyazı varsayılan olarak videoya gömülür; yan `.srt`, ikisi birden ya da hiçbiri de seçilebilir. İstersen video mkv olarak kaydedilir; böylece VLC varsayılan altyazıyı kendiliğinden açar.
+- **Birden çok bağlantı.** Bağlantı kutusunun yanındaki düğme her satıra bir bağlantı olacak şekilde en çok 100 bağlantı alır. İstersen (Ayarlar → Masaüstü, varsayılan kapalı) uygulama, penceresi öne gelince panoda bulduğu bağlantıları eklemeyi önerir.
+- **Klasörler ve adlar.** Her alfabede güvenli Windows dosya adları. Tek bir anahtar yeni indirmeleri Video, Music, Images, Documents, Archives, Programs ve Other klasörlerine ayırır (inmiş dosyalar taşınmaz).
+- **Tepsi.** Toplam hız, “aynı anda” ayarı ve indirme başına bir satır içeren hızlı panel; birini ya da hepsini duraklat/sürdür.
+- **Kaynakları az kullanır.** Bulanıklık, büyük gölge ya da bitmeyen animasyon yok; ana pencere yalnızca gösterilince kurulur.
 
-- Yeni sürüm **sen onaylamadan indirilmez**.
-- Kurulum **aktif indirme yokken** önerilir; kapatmadan önce motor güvenle durdurulur, indirme listesi ve ayarlar korunur.
-- Paket sürüm sayfasından alınır ve SHA-512 özetiyle doğrulanır.
+</details>
 
-## Gizlilik ve güvenlik
+<details>
+<summary><b>Eklentiyi kullanmak</b></summary>
 
-Tam politika [PRIVACY.tr.md](PRIVACY.tr.md) dosyasındadır.
+- Açılır pencere yoktur. Araç çubuğu simgesine **tıklamak** yakalamayı açar ya da kapatır (kapalıyken simge gri ve üstü kırmızı çizgilidir, sayfalarda düğme çıkmaz, hiçbir şey yakalanmaz). **Sağ tık** bir menü açar: *Hypernab'ı aç*, *Bu sayfayı incele*, *Videoları yakala*, *Ayarlar ve teşhis*.
+- Oynayan videonun yanındaki **İndir** düğmesi kaliteleri boyutlarıyla listeler: dolgulu düğme hemen indirir, çerçeveli düğme sonraya ekler. Sayfadaki **Yenile** düğmesi videoyu yeniden tarar. Hypernab, seçmediğin bir kaliteye sessizce geçmez.
+- Bir bağlantıda **Hypernab ile indir**: tarayıcıda hiçbir şey duraklatılmaz, bekletilmez ya da izlenmez. Bir web sayfası bağlantısı (dosya değil) nedeniyle reddedilir. Sonuç araç çubuğu simgesinde kısa süre görünür (“OK”, “=” listede zaten var, ya da “!”; nedeni ipucunda). Uygulama kapalıysa açılır.
+- Eklenti `downloads` izni istemez. Uygulamanın **Ayarlar** sayfasının üstündeki satır eklentinin uygulamaya ulaşıp ulaşmadığını gösterir; ulaşmadıysa onarım sunar.
+- Geliştirme için: `npm run build:extensions`, `build/extensions` içinde Chromium ve Firefox paketlerini üretir. Chromium paketini *Paketlenmemiş öğe yükle* ile, Firefox paketini `about:debugging#/runtime/this-firefox` → *Geçici eklenti yükle* ile yükle.
 
-- Yerel motor yalnızca `127.0.0.1` üzerinde çalışır; her istek eşleştirme anahtarı ve kaynak denetimi gerektirir.
-- Tarayıcı çerezleri yalnızca sen sayfadaki düğmeye bastığında (ya da bir bağlantıda "Hypernab ile indir"i seçtiğinde), yalnızca seçtiğin adres için kullanılır. Bellekte tutulur. Medya motoru (yt-dlp) gerektirdiğinde, yalnızca o tek çalışma süresince Windows geçici klasöründe kısa ömürlü bir dosyaya yazılır ve çalışma biter bitmez silinir (artıklar bir sonraki başlangıçta süpürülür). Geçmişe, günlüğe ya da rapora hiçbir zaman yazılmaz.
-- DRM korumalı içerik ve erişim kısıtlamaları **aşılmaz**. Yalnızca indirme iznin olan içerikler için kullan.
-- İndirme listesi (`%APPDATA%\Hypernab\data` içindeki `queue.json`) her iş için dosya adını, durumu, klasörü, kaynak adresini (varsa imzalı sorgusuyla), geldiği sayfanın adresini (sorgusuz) ve User-Agent bilgisini tutar. Geçmiş başlığı, dosya adını, klasörü, site adını, boyutu ve zamanları tutar. **Çerezler ve diğer istek başlıkları hiçbir zaman kaydedilmez.** Kuyruğu temizlemek kayıtlarını listeden kaldırır; indirilen dosyalar durur. Uygulamayı kaldırınca veri klasörü kalır (yeniden kurunca kuyruğun ve ayarların bulunur); her şeyi silmek için o klasörü sil. yt-dlp'nin kendi önbelleği de o klasörde tutulur, ev klasöründe değil.
+</details>
 
-## Sınırlar
+<details>
+<summary><b>Güncellemeler ve saklanan veriler</b></summary>
 
-- Her sitede çalışacağı garanti edilmez; siteler değişebilir. Sorun olursa eklentinin ayarlar sayfasındaki **Teşhis raporunu kopyala** düğmesi çerez ve sorgu bilgisi içermeyen bir rapor üretir (ilgili sayfaların site adlarını ve kısaltılmış yol parçalarını içerir).
-- Yalnızca sayfada özel bir katman olarak çizilen altyazılar yakalanamaz.
-- Windows kod imzası henüz yoktur (güncellemeler SHA-512 özetiyle doğrulanır).
+- **Güncellemeler.** Uygulama açıldıktan bir dakika sonra yeni sürümü bir kez denetler (Ayarlar → Masaüstü → Güncellemeler → “Açılışta denetle”, varsayılan açık; “Şimdi denetle” ve tepsi menüsü de çalışır). Yeni sürüm **onayın olmadan indirilmez**; onaylarsan arka planda iner. Kurmak için yeniden başlatma **yalnızca etkin indirme yokken** önerilir; motor önce güvenle durdurulur, listen ve ayarların korunur. Paket sürüm sayfasından gelir ve SHA-512 özetiyle doğrulanır.
+- **Saklanan veriler.** İndirme listesi (`%APPDATA%\Hypernab\data` içindeki `queue.json`) her iş için dosya adını, durumu, klasörü, kaynak adresi, sayfa adresini (sorgusuz) ve User-Agent'ı tutar; geçmiş başlık, dosya adı, klasör, site, boyut ve zamanları tutar. **Çerezler ve diğer istek başlıkları hiç kaydedilmez.** Medya motoru (yt-dlp) için çerezler yalnızca o tek çalışma süresince kısa ömürlü geçici bir dosyaya yazılır ve bitince silinir. Kaldırınca veri klasörü kalır; her şeyi silmek için o klasörü sil.
 
-## Geliştirme
+</details>
 
-Gereksinim: Node.js 22.13 veya üstü.
+<details>
+<summary><b>Geliştiriciler için</b></summary>
+
+Gereksinim: Node.js 22.13 ya da daha yenisi.
 
 ```
 npm install
 npm test                  # birim testleri
 npm run check             # sözdizimi denetimi
 npm run build:extensions  # eklenti paketleri
-npm run dist              # Windows kurulum paketi (dist/)
-node scripts/e2e/desktop-smoke.js   # paketlenmiş uygulamada uçtan uca kontrol
+npm run dist              # Windows kurulum dosyası (dist/)
+node scripts/e2e/desktop-smoke.js   # paketlenmiş uygulamanın uçtan uca denetimi
 ```
 
-Metinler `public/strings.js` içinde (İngilizce ve Türkçe yan yana); koda yeni metin yazılmaz. Yayından önce `node scripts/release/privacy-check.js --repo --package --history` çalıştırılır; kişisel bilgi veya özel terim bulursa yayın durur.
+Metinler `public/strings.js` (İngilizce ve Türkçe) ve `public/lang/` içindedir; koda yeni metin yazılmaz. Her sürümden önce `node scripts/release/privacy-check.js --repo --package --history` çalıştırılır.
 
-Geliştirici rehberi (İngilizce): [AGENTS.md](AGENTS.md) ve [docs/](docs/README.md).
+Geliştirici rehberi: [AGENTS.md](AGENTS.md) (genel bakış, depo haritası, kurallar) ve [docs/](docs/README.md).
 
-## Lisans ve üçüncü taraf bileşenler
+</details>
 
-Tüm hakları saklıdır. Kurulum paketi Electron, Node.js, yt-dlp ve FFmpeg'i değiştirmeden içerir; lisansları için [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dosyasına bak.
+## Diğer
+
+[Değişiklik günlüğü](CHANGELOG.tr.md) · [Gizlilik politikası](PRIVACY.tr.md) · [Üçüncü taraf bildirimleri](THIRD_PARTY_NOTICES.md)
+
+## Lisans
+
+Tüm hakları saklıdır. Kurulum dosyası Electron, Node.js, yt-dlp ve FFmpeg'i değiştirilmeden içerir; lisansları için [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dosyasına bak.

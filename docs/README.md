@@ -13,4 +13,4 @@ Start with [`../AGENTS.md`](../AGENTS.md) (overview, repository map, rules). The
 | [design-system.md](design-system.md) | adding or changing a UI control |
 | [store-listing.md](store-listing.md) | editing store texts, permission justifications, reviewer notes |
 
-User-facing documents stay in the root: `README.md` / `README.tr.md`, `PRIVACY.md` / `PRIVACY.tr.md`, `THIRD_PARTY_NOTICES.md`. Script-by-script reference: [`../scripts/README.md`](../scripts/README.md).
+User-facing documents stay in the root: `README.md` / `README.tr.md`, `CHANGELOG.md` / `CHANGELOG.tr.md`, `PRIVACY.md` / `PRIVACY.tr.md`, `THIRD_PARTY_NOTICES.md`. Script-by-script reference: [`../scripts/README.md`](../scripts/README.md).
