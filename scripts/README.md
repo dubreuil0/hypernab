@@ -46,7 +46,7 @@ Every check that starts a server or a browser uses its own port, temporary data/
 | `ui-language-check.js`, `language-settings-check.js`, `language-packs-check.js` | Interface language selection and that every language pack covers every key. |
 | `target-e2e.js` | Which video gets the on-page button in real Chrome/Firefox with the real extension: preview first, player later, preview removed or hidden, pointer on the button, player in an iframe. |
 | `ext-shots.js` | Before/after screenshots of the on-page button and menu (themes, Turkish/Arabic, 100/125/150%, zoomed crops). `--root` can be a git worktree of an older commit. |
-| `ds-check.js`, `panel-visual.js`, `visual-matrix.js` | Design-system controls and screenshots in every theme/accent/size/RTL (screenshots go to a temp folder, never the repo). |
+| `ds-check.js`, `panel-visual.js`, `visual-matrix.js` | Design-system controls and screenshots in every theme/accent/size/RTL (screenshots go to a temp folder, never the repo). `visual-matrix.js` also audits the main window's list area in Chromium with made-up downloads (helper `layout-audit.js`); see docs/design-system.md. |
 
 ## smoke/ — engine with real network or real FFmpeg, no browser
 

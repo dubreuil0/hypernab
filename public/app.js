@@ -3,13 +3,13 @@ import { progressView, durationText } from './progress-view.js';
 import { setupAdvanced } from './advanced.js';
 import { setupHistory, canPlayFile } from './history-view.js';
 import { setupQueueLimit } from './queue-limit.js';
-import { COLUMNS, GAP, isAuto, effectiveLayout, searchJobs, sortJobs, normalizeLayout, sameLayout, clampWidth, gridTemplate, minimumWidth, visibleColumns, fitWidth, sortLabels } from './list-tools.js';
+import { COLUMNS, effectiveLayout, searchJobs, sortJobs, normalizeLayout, sameLayout, gridTemplate, minimumWidth, visibleColumns, sortLabels, clampWidth, columnWidth, columnMin, setStatusMin } from './list-tools.js';
 
 const T = (key, vars) => globalThis.HypernabText.t(key, vars), TN = (key, count, vars) => globalThis.HypernabText.tn(key, count, vars), LOCALE = () => globalThis.HypernabText.language();
 let token = '', jobs = [], filter = 'all', pending = null, inspected = null, autoTitle = '';
 // Search and sort change only what is shown. The real queue order (and what runs) never depends on them.
 let search = '', sortKey = 'queue', sortDir = 'asc';
-let layout = normalizeLayout(null), layoutPending = false, layoutTimer = null, resizing = null;
+let layout = normalizeLayout(null), layoutPending = false, layoutTimer = null;
 const selected = new Set();
 let lastPicked = null; // the row whose checkbox was used last (Shift + click selects a range from it)
 const expandedJobs = new Set();
@@ -59,7 +59,7 @@ const selectedShown = () => { const ids = new Set(shownJobs().map(job => job.id)
 // Rows are rebuilt only when something they show has changed: an idle list costs almost nothing, even with hundreds of downloads.
 let lastPaint = '', layoutFor = '';
 // phaseSeconds is an internal stopwatch that ticks for finished jobs too and is never shown.
-const paintKey = () => JSON.stringify([jobs, filter, search, sortKey, sortDir, queueBusy, [...selected], [...expandedJobs], layout, effective.hidden, document.documentElement.dataset.appearance], (name, value) => name === 'phaseSeconds' ? undefined : value);
+const paintKey = () => JSON.stringify([jobs, filter, search, sortKey, sortDir, queueBusy, [...selected], [...expandedJobs], layout.hidden, effective.hidden, document.documentElement.dataset.appearance], (name, value) => name === 'phaseSeconds' ? undefined : value);
 // ...and then only the rows whose own download changed are built again: one running download in a list of hundreds rebuilds one row,
 // the others stay as they are (and only move when their place changes).
 const rows = new Map(); let rowsFor = '';
@@ -93,7 +93,7 @@ function render(force = false) {
     box.replaceChildren(empty); rows.clear();
   } else {
     // Something every row shows changed (lock, sorting allowed, look, language, columns): every row is built again.
-    const everyRow = JSON.stringify([queueBusy, reorderAllowed(), document.documentElement.dataset.appearance, LOCALE(), layout, effective.hidden, Boolean(globalThis.hypernabDesktop)]);
+    const everyRow = JSON.stringify([queueBusy, reorderAllowed(), document.documentElement.dataset.appearance, LOCALE(), layout.hidden, effective.hidden, Boolean(globalThis.hypernabDesktop)]);
     if (force || everyRow !== rowsFor) { rows.clear(); rowsFor = everyRow; }
     const wanted = [], shownIds = new Set();
     for (const job of visible) {
@@ -114,19 +114,46 @@ function render(force = false) {
   if (focusedLocation) $('jobs').querySelector(`[data-job-location="${focusedLocation}"]`)?.focus({ preventScroll: true });
   if (focusedAction) $('jobs').querySelector(`[data-job-action="${focusedAction}"]`)?.focus({ preventScroll: true });
 }
+// The status ring: the same size and place in every state. It shows the progress as one SVG stroke (set when the row is built, which happens
+// only when this download changed) and does the one thing that makes sense: pause, resume or retry. A finished or cancelled row keeps the
+// ring as a quiet mark, so the column never changes.
+const RING_LENGTH = +(2 * Math.PI * 15).toFixed(2);
+function ringNode(job, view, run) {
+  const action = canPause(job) ? 'pause' : canResume(job) ? 'resume' : canRetry(job) ? 'retry' : null;
+  const node = el(action ? 'button' : 'span', `job-ring ${job.status}`);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'ring'); svg.setAttribute('viewBox', '0 0 36 36'); svg.setAttribute('aria-hidden', 'true');
+  const track = document.createElementNS(svg.namespaceURI, 'circle');
+  for (const [name, value] of [['cx', 18], ['cy', 18], ['r', 15], ['class', 'ring-track']]) track.setAttribute(name, String(value));
+  svg.append(track);
+  const percent = job.status === 'completed' ? 100 : Math.max(0, Math.min(100, view.percent ?? 0));
+  if (percent > 0) {
+    const arc = document.createElementNS(svg.namespaceURI, 'circle');
+    for (const [name, value] of [['cx', 18], ['cy', 18], ['r', 15], ['class', 'ring-arc'], ['stroke-dasharray', `${(RING_LENGTH * percent / 100).toFixed(2)} ${RING_LENGTH}`], ['transform', 'rotate(-90 18 18)']]) arc.setAttribute(name, String(value));
+    svg.append(arc);
+  }
+  const glyph = action ? { pause: 'pause', resume: 'play', retry: 'reset' }[action] : job.status === 'completed' ? 'check' : job.status === 'failed' ? 'alert' : 'x';
+  node.append(svg, icon(glyph));
+  if (action) {
+    const text = { pause: T('app.pause'), resume: T('app.resume'), retry: T('app.retryNow') }[action];
+    node.type = 'button'; node.title = text; node.setAttribute('aria-label', `${text}: ${job.title === 'video' ? job.host : job.title}`);
+    node.dataset.jobAction = `${job.id}-${action}`; node.disabled = queueBusy;
+    node.addEventListener('click', () => run(action));
+  } else { node.setAttribute('role', 'img'); node.setAttribute('aria-label', view.stage); node.title = view.stage; }
+  return node;
+}
 // One row of the list, built from scratch (render() decides when a row needs it).
 function buildRow(job) {
   {
     const view = progressView(job, fmt);
     const card = el('article', 'job'), top = el('div', 'job-top'), info = el('div', 'job-info');
-    card.dataset.jobId = job.id;
+    card.dataset.jobId = job.id; card.dataset.status = job.status;
     card.classList.toggle('job-selected', selected.has(job.id));
     card.classList.toggle('details-open', expandedJobs.has(job.id));
     const details = el('div', 'job-details'); details.id = `details-${job.id}`;
-    // Dense layout: a row is one line. What the other layouts show as a second line (error, failed check, kept partial file, subtitle result "none")
-    // moves into the details of the row and shows in the Status column as a small info mark; the full text is its tooltip.
-    const dense = document.documentElement.dataset.appearance === 'dense', flags = [];
-    const put = node => { if (dense) { details.append(node); flags.push(node.textContent); } else card.append(node); };
+    // A row is one fixed-height block (name + thin bar). What used to be a second line (error, failed check, kept partial file, subtitle result
+    // "none") lives in the row's details and shows in the Status badge as a small info mark; its full text is the tooltip.
+    const dense = true, flags = [];
+    const put = node => { details.append(node); flags.push(node.textContent); };
     const selectLabel = el('label', 'job-select'), checkbox = el('input');
     checkbox.type = 'checkbox'; checkbox.checked = selected.has(job.id); checkbox.disabled = queueBusy;
     checkbox.dataset.jobSelect = job.id; checkbox.setAttribute('aria-label', T('app.select.job', { name: job.title || job.host }));
@@ -148,79 +175,73 @@ function buildRow(job) {
     handle.title = reorderAllowed() ? T('app.drag.hint') : T('app.drag.blocked'); handle.setAttribute('aria-label', T('app.drag.aria', { name: job.title || job.host })); handle.disabled = queueBusy;
     handle.classList.toggle('reorder-off', !reorderAllowed());
     bindReorder(handle, job.id);
-    top.append(handle, selectLabel);
     const title = job.title === 'video' ? job.host : job.title;
-    const titleNode = el('div', 'job-title', title); titleNode.title = title;
     const sourceText = `${job.host} · ${job.engine === 'direct' ? T('app.kind.file') : T('app.kind.stream')}${job.formatLabel || job.media?.height ? ` · ${job.formatLabel || `${job.media.height}p`}` : ''}`;
-    info.append(titleNode, el('div', 'job-meta', `${sourceText} · ${view.size}${view.speed ? ` · ${view.speed}` : ''}`));
-    details.append(el('div', 'job-meta compact-source', `${title} · ${sourceText}`));
-    const stage = view.stage;
-    const tile = el('span', 'file-icon'); tile.append(icon(job.status === 'completed' ? 'check' : job.status === 'held' ? 'list' : 'download'));
-    const stageNode = el('span', `job-state ${job.status}`, stage); stageNode.title = stage;
-    top.append(tile, info, stageNode);
+    const titleNode = el('div', 'job-title', title); titleNode.dir = 'auto'; titleNode.title = `${title}\n${sourceText}`;
     const eta = job.progress?.etaSeconds;
     const etaText = Number.isFinite(eta) && eta > 0 ? `~${durationText(eta)}` : view.remaining ? job.progress?.etaReason === 'stalled' ? T('app.eta.waitingData') : job.progress?.etaReason === 'unknown-size' || job.progress?.etaReason === 'estimate-exceeded' ? T('app.eta.unknown') : T('app.eta.calculating') : '';
-    for (const [name, text, description] of [['size', view.size, T('app.desc.size', { value: view.size })], ['speed', view.speed || '', T('app.desc.speed', { value: view.speed || T('app.desc.noTransfer') })], ['eta', etaText, view.remaining || stage]]) {
-      const cell = el('span', `compact-cell compact-${name}`, text); cell.title = description; cell.setAttribute('aria-label', description); top.append(cell);
-    }
-    const actions = el('div', 'job-actions');
-    const addAction = (action, text, disabled = false) => {
-      const button = el('button', 'btn icon-only ghost'); button.title = text; button.setAttribute('aria-label', text); button.append(icon({ pause: 'pause', resume: 'play', cancel: 'x', 'start-now': 'bolt', retry: 'reset' }[action])); button.disabled = queueBusy || disabled;
-      button.dataset.jobAction = `${job.id}-${action}`;
-      button.addEventListener('click', () => action === 'cancel'
-        ? askCancel([job.id])
-        : runQueueCommand({ type: 'single', action, id: job.id }));
-      actions.append(button);
-    };
-    if (canPause(job)) addAction('pause', T('app.pause'));
-    if (canResume(job)) addAction('resume', T('app.resume'));
-    if (job.status === 'failed') addAction('retry', T('app.retryNow')); // a failed download is always one click from another try
-    if (canCancel(job)) addAction('cancel', T('app.cancel'));
-    const detailButton = el('button', 'btn icon-only ghost job-details-toggle'); detailButton.append(icon('chevron')); detailButton.title = T('app.details.toggle'); detailButton.setAttribute('aria-label', T('app.details.aria')); detailButton.setAttribute('aria-expanded', String(expandedJobs.has(job.id))); detailButton.setAttribute('aria-controls', details.id); detailButton.dataset.jobAction = `${job.id}-details`;
-    const toggleDetails = () => { if (expandedJobs.has(job.id)) expandedJobs.delete(job.id); else expandedJobs.add(job.id); card.classList.toggle('details-open', expandedJobs.has(job.id)); detailButton.setAttribute('aria-expanded', String(expandedJobs.has(job.id))); stageNode.setAttribute('aria-expanded', String(expandedJobs.has(job.id))); };
-    detailButton.addEventListener('click', toggleDetails);
-    actions.append(detailButton);
-    const moreButton = el('button', 'btn icon-only ghost'); moreButton.type = 'button'; moreButton.append(icon('more')); moreButton.title = T('app.more'); moreButton.setAttribute('aria-label', T('app.more')); moreButton.setAttribute('aria-haspopup', 'menu'); moreButton.dataset.jobAction = `${job.id}-more`;
-    moreButton.addEventListener('click', () => { const r = moreButton.getBoundingClientRect(); openRowMenu(job.id, r.right, r.bottom, moreButton); });
-    actions.append(moreButton);
-    card.addEventListener('contextmenu', event => {
-      event.preventDefault();
-      const from = event.target.closest?.('button') || null, r = from?.getBoundingClientRect();
-      if (event.clientX === 0 && event.clientY === 0 && r) openRowMenu(job.id, r.left, r.bottom, from); else openRowMenu(job.id, event.clientX, event.clientY, from || moreButton);
-    });
-    if (globalThis.hypernabDesktop) {
-      if (canPlayFile(job)) {
-        const play = el('button', 'btn icon-only ghost'); play.title = 'Oynat'; play.setAttribute('aria-label', 'Oynat'); play.append(icon('play')); play.dataset.jobAction = `${job.id}-play`;
-        play.addEventListener('click', async () => {
-          play.disabled = true;
-          try { await globalThis.hypernabDesktop.action('job-play', job.id); }
-          catch (error) { queueMessage(error.message, true); }
-          finally { play.disabled = false; }
-        });
-        actions.prepend(play);
+    // Under the name: the thin bar, the percentage and (in a narrow window, for every row at once) the speed and the time left.
+    const sub = el('div', 'job-sub'), bar = el('span', 'job-bar');
+    const showBar = view.percent !== null && job.status !== 'completed';
+    if (showBar) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', '100%'); svg.setAttribute('height', '4'); svg.setAttribute('aria-hidden', 'true');
+      const rect = document.createElementNS(svg.namespaceURI, 'rect'); rect.setAttribute('width', `${Math.max(0, Math.min(100, view.percent))}%`); rect.setAttribute('height', '4'); svg.append(rect); bar.append(svg);
+    } else bar.classList.add('blank');
+    // Only what the current layout shows is built (a row is rebuilt whenever the layout or a fold changes): one-line rows need the bar alone,
+    // two-line rows (Normal, or any folded column) add the percentage, and folded columns bring their data under the name.
+    const folds = effective.hidden.filter(id => !layout.hidden.includes(id)), twoLine = document.documentElement.dataset.appearance === 'normal' || folds.length > 0;
+    sub.append(bar);
+    if (twoLine) {
+      sub.append(el('span', 'job-pct', showBar ? `${Math.floor(Math.max(0, Math.min(100, view.percent)))}%` : ''));
+      if (folds.length) {
+        const subSpeed = el('span', 'sub-speed', view.speed || ''), subEta = el('span', 'sub-eta', etaText), subAll = el('span', 'sub-all', [view.stage, view.size, view.speed, etaText].filter(Boolean).join(' · '));
+        subSpeed.title = T('app.desc.speed', { value: view.speed || T('app.desc.noTransfer') }); subEta.title = view.remaining || view.stage; subAll.title = subAll.textContent;
+        sub.append(subSpeed, subEta, subAll);
       }
-      const folder = el('button', 'btn icon-only ghost'); folder.title = T('app.openLocation'); folder.setAttribute('aria-label', T('app.openLocation')); folder.append(icon('folder'));
-      folder.dataset.jobLocation = job.id;
-      folder.addEventListener('click', async () => {
+    }
+    info.append(titleNode); if (twoLine) info.append(sub); // one-line rows keep their progress in the size cell
+    details.append(el('div', 'job-meta compact-source', `${title} · ${sourceText}`));
+    const stage = view.stage;
+    const stageNode = el('span', `job-state ${job.status}`, stage); stageNode.title = stage;
+    const cells = [];
+    for (const [name, text, description] of [['size', view.size, T('app.desc.size', { value: view.size })], ['speed', view.speed || '', T('app.desc.speed', { value: view.speed || T('app.desc.noTransfer') })], ['eta', etaText, view.remaining || stage]]) {
+      const cell = el('span', `compact-cell compact-${name}`, text); if (name === 'size' && !twoLine) { // one-line rows: size text | small bar with its track | percentage, three fixed slots (empty slots keep rows without progress aligned)
+        const dn = el('span', showBar ? 'dn-bar' : 'dn-bar blank');
+        if (showBar) { const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', '100%'); svg.setAttribute('height', '4'); svg.setAttribute('aria-hidden', 'true'); const rect = document.createElementNS(svg.namespaceURI, 'rect'); rect.setAttribute('width', `${Math.max(0, Math.min(100, view.percent))}%`); rect.setAttribute('height', '4'); svg.append(rect); dn.append(svg); }
+        cell.replaceChildren(el('span', 'dn-text', text), dn, el('span', 'dn-pct', showBar ? `${Math.floor(Math.max(0, Math.min(100, view.percent)))}%` : ''));
+      } cell.title = description; cell.setAttribute('aria-label', description); cells.push(cell);
+    }
+    const run = action => action === 'cancel' ? askCancel([job.id]) : runQueueCommand({ type: 'single', action, id: job.id });
+    const ring = ringNode(job, view, run);
+    // Three fixed action slots; a slot with nothing in it keeps its place. 1: the one action that fits the state, 2: the folder, 3: more.
+    const actions = el('div', 'job-actions'), slots = [1, 2, 3].map(n => { const slot = el('span', 'slot'); slot.dataset.slot = String(n); actions.append(slot); return slot; });
+    const slotButton = (slot, name, text, key, onClick, disabled = false) => {
+      const button = el('button', 'btn icon-only ghost'); button.type = 'button'; button.title = text; button.setAttribute('aria-label', text); button.append(icon(name)); button.disabled = disabled;
+      button.dataset.jobAction = `${job.id}-${key}`; button.addEventListener('click', onClick); slot.append(button); return button;
+    };
+    const openFile = async button => { button.disabled = true; try { await globalThis.hypernabDesktop.action('job-play', job.id); } catch (error) { queueMessage(error.message, true); } finally { button.disabled = false; } };
+    if (job.status === 'failed') slotButton(slots[0], 'reset', T('app.retryNow'), 'retry-slot', () => run('retry'), queueBusy);
+    else if (canCancel(job)) slotButton(slots[0], 'x', T('app.cancel'), 'cancel', () => run('cancel'), queueBusy);
+    else if (globalThis.hypernabDesktop && canPlayFile(job)) { const play = slotButton(slots[0], 'play', T('app.play'), 'play', () => openFile(play)); }
+    if (globalThis.hypernabDesktop) {
+      const folder = slotButton(slots[1], 'folder', T('app.openLocation'), 'location', async () => {
         folder.disabled = true;
         try { await globalThis.hypernabDesktop.action('job-location', job.id); }
         catch { queueMessage(T('app.openLocation.failed'), true); }
         finally { folder.disabled = false; }
       });
-      actions.append(folder);
+      folder.dataset.jobLocation = job.id; delete folder.dataset.jobAction;
     }
-    if (actions.childElementCount) top.append(actions);
+    const toggleDetails = () => { if (expandedJobs.has(job.id)) expandedJobs.delete(job.id); else expandedJobs.add(job.id); card.classList.toggle('details-open', expandedJobs.has(job.id)); stageNode.setAttribute('aria-expanded', String(expandedJobs.has(job.id))); };
+    const moreButton = slotButton(slots[2], 'more', T('app.more'), 'more', () => { const r = moreButton.getBoundingClientRect(); openRowMenu(job.id, r.right, r.bottom, moreButton); });
+    moreButton.setAttribute('aria-haspopup', 'menu');
+    card.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      const from = event.target.closest?.('button') || null, r = from?.getBoundingClientRect();
+      if (event.clientX === 0 && event.clientY === 0 && r) openRowMenu(job.id, r.left, r.bottom, from); else openRowMenu(job.id, event.clientX, event.clientY, from || moreButton);
+    });
+    top.append(handle, selectLabel, ring, info, ...cells, stageNode, actions);
     card.append(top);
-    if (job.status === 'running') {
-      const progress = el('div', 'progress');
-      // Avoid inline styles under strict CSP; SVG width is a presentation attribute.
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('width', '100%'); svg.setAttribute('height', '5');
-      const rect = document.createElementNS(svg.namespaceURI, 'rect');
-      rect.setAttribute('width', `${view.percent ?? 0}%`);
-      rect.setAttribute('height', '5'); svg.append(rect); progress.append(svg); card.append(progress);
-    }
-    if (view.remaining) card.append(el('div', 'job-file job-remaining', view.remaining));
     if (job.error) put(el('div', 'job-error', job.error));
     // Notes that are not errors (a different engine was used, a check was limited...) are a quiet info icon with a tooltip, not a line of
     // warning text under the row; the same text is in the row's details. Real errors stay as visible text.
@@ -239,9 +260,7 @@ function buildRow(job) {
     if (job.status === 'paused' && (job.transfer?.method === 'single-http' || job.transfer?.resumeSupported === false)) addNote(T('app.paused.restart'));
     if (notes.length) {
       const text = notes.join(' ');
-      const badge = el('span', 'job-note'); badge.tabIndex = 0; badge.setAttribute('role', 'img'); badge.title = text; badge.setAttribute('aria-label', text); badge.append(icon('info'));
-      if (!actions.isConnected) top.append(actions);
-      actions.prepend(badge); details.append(el('div', 'job-file', text));
+      flags.push(text); details.append(el('div', 'job-file', text)); // shown as the info mark in the status badge
     }
     if (['parallel-http', 'parallel-streams'].includes(job.transfer?.method) && job.transfer.connections) {
       const transferFacts = [`${TN(job.status === 'completed' ? 'app.transfer.connectionsMax' : 'app.transfer.connections', job.transfer.connections)} · ${T(job.transfer.method === 'parallel-streams' ? 'app.transfer.parallel' : 'app.transfer.http')}`];
@@ -281,27 +300,12 @@ function buildRow(job) {
       if (s.mode === 'none') put(line); else details.append(line);
     }
     if (job.file) details.append(el('div', 'job-file', job.directory ? `${job.directory}\\${job.file}` : job.file));
-    if (dense) {
-      // Size cell: the sizes, then a thin bar and the percentage while a download has progress.
-      const sizeCell = top.querySelector('.compact-size');
-      // Three fixed slots anchored at the end of the column (see compact.css): text | bar | %. A row without progress keeps the slots empty.
-      if (sizeCell) {
-        const parts = [el('span', 'dn-text', view.size)];
-        if (view.percent !== null && job.status !== 'completed') {
-          const pct = Math.max(0, Math.min(100, view.percent)), bar = el('span', 'dn-bar');
-          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', '100%'); svg.setAttribute('height', '3'); svg.setAttribute('aria-hidden', 'true');
-          const rect = document.createElementNS(svg.namespaceURI, 'rect'); rect.setAttribute('width', `${pct}%`); rect.setAttribute('height', '3'); svg.append(rect); bar.append(svg);
-          parts.push(bar, el('span', 'dn-pct', `${Math.floor(pct)}%`));
-        } else parts.push(el('span', 'dn-bar blank'), el('span', 'dn-pct'));
-        sizeCell.replaceChildren(...parts);
-      }
-      if (flags.length) {
-        const full = `${stage}: ${flags.join(' · ')}`;
-        stageNode.classList.add('flagged'); stageNode.title = full; stageNode.tabIndex = 0; stageNode.setAttribute('role', 'button'); stageNode.setAttribute('aria-label', full); stageNode.setAttribute('aria-expanded', String(expandedJobs.has(job.id)));
-        stageNode.append(icon('info'));
-        stageNode.addEventListener('click', toggleDetails);
-        stageNode.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleDetails(); } });
-      }
+    if (flags.length) {
+      const full = `${stage}: ${flags.join(' · ')}`;
+      stageNode.classList.add('flagged'); stageNode.title = full; stageNode.tabIndex = 0; stageNode.setAttribute('role', 'button'); stageNode.setAttribute('aria-label', full); stageNode.setAttribute('aria-expanded', String(expandedJobs.has(job.id)));
+      stageNode.append(icon('info'));
+      stageNode.addEventListener('click', toggleDetails);
+      stageNode.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleDetails(); } });
     }
     card.append(details);
     return card;
@@ -392,44 +396,25 @@ function renderSelection() {
   $('select-all').disabled = queueBusy || !visible.length;
   const hiddenSelected = selected.size - scope.size;
   $('selected-count').textContent = state.count ? `${T('app.selected.count', { n: state.count })}${hiddenSelected ? ` · ${T('app.selected.hidden', { n: hiddenSelected })}` : ''}` : '';
-  $('deselect-all').hidden = !state.count; $('deselect-all').disabled = queueBusy;
+  $('deselect-all').disabled = queueBusy || !state.count; $('deselect-all').classList.toggle('idle', !state.count); // stays in its place
   const some = Boolean(state.count);
-  const set = (id, text, enabled, hint) => { const button = $(id); $(`${id}-label`).textContent = text; button.disabled = queueBusy || !enabled; button.title = hint || text; button.setAttribute('aria-label', hint || text); };
+  // The words on the buttons never change (so nothing beside them moves): the count sits in a slot of its own and the full sentence
+  // ("Pause all", "Pause (2)") is the accessible name. Without a selection the buttons act on every download and look quieter.
+  $('list-buttons').dataset.selection = some ? 'some' : 'none';
+  const set = (id, label, text, enabled, hint, n) => {
+    const button = $(id); $(`${id}-label`).textContent = label; button.disabled = queueBusy || !enabled; button.title = hint || text; button.setAttribute('aria-label', text);
+    button.querySelector('.cnt').textContent = n > 0 ? String(n) : '';
+  };
   const counted = (key, n) => `${T(key)} (${n})`;
-  set('act-pause', some ? (state.pause ? counted('app.pause', state.pause) : T('app.pause')) : T('app.pauseAll'), some ? state.pause > 0 : jobs.some(canPause), T('app.pauseAll.title'));
-  set('act-resume', some ? (state.resume ? counted('app.resume', state.resume) : T('app.resume')) : T('app.resumeAll'), some ? state.resume > 0 : jobs.some(canResume), T('app.resumeAll.title'));
-  // Shown only while there is something failed to try again (in the selection, or anywhere when nothing is selected).
+  set('act-pause', T('app.pause'), some ? (state.pause ? counted('app.pause', state.pause) : T('app.pause')) : T('app.pauseAll'), some ? state.pause > 0 : jobs.some(canPause), T('app.pauseAll.title'), some ? state.pause : 0);
+  set('act-resume', T('app.resume'), some ? (state.resume ? counted('app.resume', state.resume) : T('app.resume')) : T('app.resumeAll'), some ? state.resume > 0 : jobs.some(canResume), T('app.resumeAll.title'), some ? state.resume : 0);
+  // Always in its place; dimmed while there is nothing failed to try again (in the selection, or anywhere when nothing is selected).
   const retryable = some ? state.retry : jobs.filter(canRetry).length;
   const retryText = some ? counted('app.retryNow', state.retry) : counted('app.retryFailed', retryable);
-  set('act-retry', retryText, retryable > 0, `${retryText}: ${T('app.retryFailed.title')}`);
-  $('act-retry').hidden = !retryable;
-  // Dense shows the buttons as icons only: the count the text carries ("Retry failed (182)") is kept next to the icon (CSS reads data-count).
-  const counts = { 'act-pause': some && state.pause, 'act-resume': some && state.resume, 'act-retry': retryable, 'act-cancel': some && state.cancel, 'act-clear': some && state.clear };
-  for (const [id, n] of Object.entries(counts)) { if (n > 0) $(id).dataset.count = String(n); else delete $(id).dataset.count; }
-  set('act-cancel', some && state.cancel ? `${counted('app.cancel', state.cancel)}…` : T('app.cancel'), some && state.cancel > 0, some ? T('app.cancel') : T('app.act.cancelNeedsSelection'));
-  set('act-clear', some ? (state.clear ? counted('app.act.remove', state.clear) : T('app.act.remove')) : T('app.act.removeFinished'), some ? state.clear > 0 : jobs.some(job => job.canClear), T('app.clear.title'));
-  fitActionBar();
+  set('act-retry', T('app.retryNow'), retryText, retryable > 0, `${retryText}: ${T('app.retryFailed.title')}`, retryable);
+  set('act-cancel', T('app.cancel'), some && state.cancel ? `${counted('app.cancel', state.cancel)}…` : T('app.cancel'), some && state.cancel > 0, some ? T('app.cancel') : T('app.act.cancelNeedsSelection'), some ? state.cancel : 0);
+  set('act-clear', T('app.act.remove'), some ? (state.clear ? counted('app.act.remove', state.clear) : T('app.act.remove')) : T('app.act.removeFinished'), some ? state.clear > 0 : jobs.some(job => job.canClear), T('app.clear.title'), some ? state.clear : 0);
 }
-// The action bar stays one row in every language, text size and window width. Dense layout (buttons are icons already): the limit says
-// "Max [6] at once" instead of the long sentence. Other layouts: "Retry failed" first keeps only its icon, then every button does
-// (their names stay as tooltips), the same as in a narrow window.
-function fitActionBar() {
-  const bar = document.querySelector('.list-actions'), buttons = $('list-buttons'), limit = document.querySelector('.queue-limit-field');
-  if (!bar || $('view-downloads').hidden) return;
-  const dense = document.documentElement.dataset.appearance === 'dense', top = document.querySelector('.queue-top');
-  const rowItems = parent => [...parent.children].flatMap(child => getComputedStyle(child).display === 'contents' ? rowItems(child) : child.getClientRects().length ? [child] : []);
-  const wraps = () => {
-    if (dense) { const tops = rowItems(top).filter(child => child.id !== 'automation-bar').map(child => child.getBoundingClientRect().top); return Math.max(...tops) - Math.min(...tops) > 10; }
-    const tops = [...bar.children].filter(child => child.getClientRects().length).map(child => child.getBoundingClientRect().top);
-    return Math.max(...tops) - Math.min(...tops) > 4 || buttons.getBoundingClientRect().height > $('act-pause').getBoundingClientRect().height + 4;
-  };
-  buttons.classList.remove('fit-retry', 'fit-all'); limit?.classList.remove('short');
-  if (!wraps()) return;
-  if (dense) { limit?.classList.add('short'); return; }
-  buttons.classList.add('fit-retry');
-  if (wraps()) buttons.classList.add('fit-all');
-}
-addEventListener('resize', () => fitActionBar());
 async function runQueueCommand(command) {
   if (queueBusy) return;
   queueBusy = true; render();
@@ -532,7 +517,7 @@ document.addEventListener('keydown', event => {
 const sortableBy = { name: 'name', size: 'size', state: 'status' };
 const defaultDir = { name: 'asc', size: 'desc', status: 'asc', date: 'desc', queue: 'asc' };
 function buildHeader() {
-  const head = $('job-columns'); head.replaceChildren(el('span'), el('span'));
+  const head = $('job-columns'); head.replaceChildren(el('span'), el('span'), el('span'));
   for (const column of visibleColumns(effective)) {
     const cell = el('div', 'col-head'); cell.dataset.col = column.id; cell.setAttribute('role', 'columnheader');
     const key = sortableBy[column.id];
@@ -548,34 +533,51 @@ function buildHeader() {
       });
       cell.append(button);
     } else cell.append(el('span', 'col-sort static', column.label));
-    const grip = el('span', 'col-resize'); grip.tabIndex = 0; grip.dataset.col = column.id;
-    grip.setAttribute('role', 'separator'); grip.setAttribute('aria-orientation', 'vertical'); grip.setAttribute('aria-label', T('app.col.width', { name: column.label }));
-    grip.title = T('app.col.gripHint');
-    bindResize(grip, column.id); cell.append(grip); head.append(cell);
+    if (column.id !== 'name') { // the divider on the side that faces the name: dragging it toward the name widens the column
+      const grip = el('span', 'col-resize'); grip.tabIndex = 0; grip.dataset.col = column.id;
+      grip.setAttribute('role', 'separator'); grip.setAttribute('aria-orientation', 'vertical'); grip.setAttribute('aria-label', T('app.col.width', { name: column.label })); grip.title = T('app.col.gripHint');
+      bindResize(grip, column.id); cell.append(grip);
+    }
+    head.append(cell);
   }
   head.append(el('span', 'col-actions', T('app.col.actions')));
   head.setAttribute('aria-hidden', 'false');
 }
-// `layout` is what the user saved; `effective` also hides Kalan/Hız for now when the window is too narrow (automatic mode only).
+// `layout` is what the user saved; `effective` also folds Remaining / Speed / Size / Status into the line under the name when even the name
+// cannot shrink any more (for every row at once, by the list width only). Nothing is dropped and the saved widths come back with the room.
 let effective = layout;
+let statusKey = '';
+function measureStatus() { // the longest ordinary status of this language and text size, so the badge column never clips it
+  const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 13, key = `${LOCALE()}|${root}`;
+  if (key === statusKey) return; statusKey = key;
+  const context = document.createElement('canvas').getContext('2d'); context.font = `${Math.max(12, Math.round(root * 0.92 * 10) / 10)}px ${getComputedStyle(document.body).fontFamily}`;
+  const widest = Math.max(...['queued', 'held', 'downloading', 'pausing', 'paused', 'completed', 'failed', 'cancelled', 'interrupted'].map(phase => context.measureText(T(`app.phase.${phase}`)).width));
+  setStatusMin(Math.ceil(widest) + 18);
+}
 function applyLayout({ rebuild = true } = {}) {
   const list = $('job-list'), width = list.clientWidth;
-  const stacked = getComputedStyle($('job-columns')).display === 'none'; // small window / Normal view: rows are stacked, keep every value
-  const next = stacked ? layout : effectiveLayout(layout, width), changed = next.hidden.join() !== effective.hidden.join();
+  measureStatus();
+  const next = effectiveLayout(layout, width), changed = next.hidden.join() !== effective.hidden.join();
   effective = next; rebuild = rebuild || changed;
-  list.style.setProperty('--job-columns', gridTemplate(effective, width));
-  list.style.setProperty('--job-min', `${minimumWidth(effective, width)}px`);
-  for (const column of COLUMNS) list.classList.toggle(`hide-${column.id}`, effective.hidden.includes(column.id));
-  $('layout-mode').textContent = isAuto(layout) ? T('app.layout.auto') : T('app.layout.manual');
+  list.style.setProperty('--job-columns', gridTemplate(effective));
+  list.style.setProperty('--job-min', `${minimumWidth(effective)}px`);
+  let folded = false;
+  for (const column of COLUMNS) {
+    const fold = effective.hidden.includes(column.id) && !layout.hidden.includes(column.id); folded ||= fold;
+    list.classList.toggle(`hide-${column.id}`, effective.hidden.includes(column.id));
+    list.classList.toggle(`fold-${column.id}`, fold); // folded, not switched off by the user
+  }
+  list.classList.toggle('folded', folded);
+  $('layout-mode').textContent = T('app.layout.auto');
   document.documentElement.dataset.focus = layout.focus ? 'on' : 'off';
   $('focus-toggle').setAttribute('aria-pressed', String(layout.focus));
   $('focus-toggle').title = layout.focus ? T('app.focus.exit') : T('app.focus.title');
   for (const box of document.querySelectorAll('[data-col]')) if (box.matches('input')) box.checked = !layout.hidden.includes(box.dataset.col);
   if (rebuild) buildHeader();
+  if (changed && $('jobs').childElementCount) render(); // a fold started or ended: the rows are rebuilt for it now, not at the next poll
   for (const grip of $('job-columns').querySelectorAll('.col-resize')) {
-    const column = COLUMNS.find(c => c.id === grip.dataset.col), cell = grip.parentElement;
-    grip.setAttribute('aria-valuemin', String(column.min)); grip.setAttribute('aria-valuemax', '1600');
-    grip.setAttribute('aria-valuenow', String(Math.round(cell.getBoundingClientRect().width)));
+    const id = grip.dataset.col, column = COLUMNS.find(c => c.id === id);
+    grip.setAttribute('aria-valuemin', String(columnMin(id))); grip.setAttribute('aria-valuemax', String(column.max)); grip.setAttribute('aria-valuenow', String(columnWidth(layout, id)));
   }
 }
 async function saveLayout() {
@@ -592,35 +594,26 @@ globalThis.HypernabLayoutSync = value => {
   const next = normalizeLayout(value);
   if (!sameLayout(next, layout)) { layout = next; applyLayout(); }
 };
-function currentWidth(id) { return $('job-columns').querySelector(`.col-head[data-col="${id}"]`)?.getBoundingClientRect().width ?? COLUMNS.find(c => c.id === id).auto; }
-// Every visible column gets its current pixel width first, so only the dragged boundary moves (it follows the pointer).
-function frozenLayout() {
-  const widths = { ...layout.widths };
-  for (const column of visibleColumns(effective)) widths[column.id] = clampWidth(column.id, currentWidth(column.id));
-  return normalizeLayout({ ...layout, widths });
+// ---- dragging a divider: one width for the header AND every row (one shared template); the name gives way, saved widths survive resizing
+let resizing = null;
+const rtl = () => document.documentElement.dir === 'rtl';
+function setWidth(id, width, save, cap = Infinity) {
+  const widths = { ...layout.widths, [id]: Math.min(clampWidth(id, width), Math.max(columnMin(id), cap)) };
+  layout = normalizeLayout({ ...layout, widths }); applyLayout({ rebuild: false }); if (save) saveLayoutSoon();
 }
-function setWidth(id, width, save, base = frozenLayout()) {
-  const widths = { ...base.widths, [id]: clampWidth(id, width) };
-  layout = normalizeLayout({ ...base, widths }); applyLayout({ rebuild: false }); if (save) saveLayoutSoon();
-}
-function textWidth(node) { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect().width; }
-function fitColumn(id) {
-  const selector = { name: '.job-title', size: '.compact-size', speed: '.compact-speed', eta: '.compact-eta', state: '.job-state' }[id];
-  const head = $('job-columns').querySelector(`.col-head[data-col="${id}"] .col-sort`);
-  const samples = [...$('jobs').querySelectorAll(selector)].map(textWidth);
-  samples.push(head ? textWidth(head) + 26 : 0);
-  setWidth(id, fitWidth(id, samples), false); void saveLayout();
-}
+// how much wider this column may get before the name would have to go below its minimum (the saved widths of the others are never touched)
+const slackFor = id => Math.max(0, $('job-list').clientWidth - minimumWidth({ ...layout, hidden: effective.hidden })) + columnWidth(layout, id);
+function resetWidth(id) { const widths = { ...layout.widths }; delete widths[id]; changeLayout({ ...layout, widths }); }
 function bindResize(grip, id) {
   grip.addEventListener('pointerdown', event => {
     if (event.button !== 0 || resizing) return;
     event.preventDefault(); event.stopPropagation(); grip.focus({ preventScroll: true });
-    resizing = { id, grip, pointerId: event.pointerId, startX: event.clientX, startWidth: currentWidth(id), before: layout, base: frozenLayout() };
+    resizing = { id, grip, pointerId: event.pointerId, startX: event.clientX, startWidth: columnWidth(layout, id), before: layout, cap: slackFor(id) };
     grip.setPointerCapture(event.pointerId); document.body.classList.add('col-resizing');
   });
   grip.addEventListener('pointermove', event => {
     if (resizing?.grip !== grip || resizing.pointerId !== event.pointerId) return;
-    setWidth(id, resizing.startWidth + (document.documentElement.dir === 'rtl' ? -1 : 1) * (event.clientX - resizing.startX), false, resizing.base);
+    setWidth(id, resizing.startWidth + (rtl() ? 1 : -1) * (event.clientX - resizing.startX), false, resizing.cap);
   });
   const finish = cancelled => {
     if (resizing?.grip !== grip) return;
@@ -629,12 +622,11 @@ function bindResize(grip, id) {
   };
   grip.addEventListener('pointerup', () => finish(false));
   for (const name of ['pointercancel', 'lostpointercapture']) grip.addEventListener(name, () => finish(true));
-  grip.addEventListener('dblclick', event => { event.preventDefault(); fitColumn(id); });
+  grip.addEventListener('dblclick', event => { event.preventDefault(); resetWidth(id); });
   grip.addEventListener('keydown', event => {
     const step = event.shiftKey ? 40 : 10;
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); setWidth(id, currentWidth(id) + ((event.key === 'ArrowRight') === (document.documentElement.dir !== 'rtl') ? step : -step), true); }
-    else if (event.key === 'Home') { event.preventDefault(); const widths = { ...layout.widths }; delete widths[id]; changeLayout({ ...layout, widths }); }
-    else if (event.key === 'Enter') { event.preventDefault(); fitColumn(id); }
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const toward = (event.key === 'ArrowLeft') === !rtl(); setWidth(id, columnWidth(layout, id) + (toward ? step : -step), true, slackFor(id)); }
+    else if (event.key === 'Home' || event.key === 'Enter') { event.preventDefault(); resetWidth(id); }
   });
 }
 document.addEventListener('keydown', event => {
@@ -645,9 +637,7 @@ for (const box of document.querySelectorAll('input[data-col]')) box.addEventList
   changeLayout({ ...layout, hidden }); buildHeader(); applyLayout({ rebuild: false });
 });
 // Fit to this window: automatic distribution (Name takes the room); hidden columns stay hidden.
-$('layout-fit').addEventListener('click', () => {
-  changeLayout({ ...layout, widths: {} }); applyLayout();
-});
+$('layout-fit').addEventListener('click', () => { changeLayout({ ...layout, widths: {} }); applyLayout(); }); // "Reset column widths"
 $('layout-reset').addEventListener('click', () => { changeLayout({ widths: {}, hidden: [], focus: layout.focus }); applyLayout(); });
 $('focus-toggle').addEventListener('click', () => changeLayout({ ...layout, focus: !layout.focus }));
 // ---------- Search (Ctrl+F) and visual sort ----------
@@ -656,11 +646,11 @@ function renderListNotice(shown, total) {
   if (search.trim()) notes.push(T('app.showing', { shown, total }));
   if (sortKey !== 'queue') notes.push(T('app.sortNote', { label: sortLabels[sortKey], direction: sortDir === 'asc' ? T('app.asc') : T('app.descending') }));
   if (notes.length) notes.push(T('app.viewOnly'));
-  $('list-notice').textContent = notes.join(' · '); $('list-notice').hidden = !notes.length;
+  $('list-notice').textContent = notes.join(' · '); // the line keeps its place (empty) so nothing below it moves
 }
 function setSort(key, dir) {
   sortKey = key; sortDir = dir;
-  $('list-sort').value = key; $('sort-direction').hidden = $('sort-reset').hidden = key === 'queue';
+  $('list-sort').value = key; for (const id of ['sort-direction', 'sort-reset']) { $(id).classList.toggle('idle', key === 'queue'); $(id).disabled = key === 'queue'; } // always in place, quiet while the list is in its real order
   $('sort-direction').setAttribute('aria-label', T('app.sort.direction.label', { direction: dir === 'asc' ? T('app.asc') : T('app.descending') }));
   $('sort-direction').querySelector('svg').classList.toggle('flip', dir === 'asc');
   buildHeader(); applyLayout({ rebuild: false }); render();
@@ -962,6 +952,8 @@ async function init() {
 }
 applyLayout();
 new ResizeObserver(() => { if (!resizing) applyLayout({ rebuild: false }); }).observe($('job-list'));
+// the ring column is 28 px in the one-line layouts and 36 px in Normal: a layout or text-size change re-reads the grid at once
+new MutationObserver(() => applyLayout({ rebuild: false })).observe(document.documentElement, { attributes: true, attributeFilter: ['data-appearance', 'data-text-size'] });
 await init();
 let refreshing = false;
 // A hidden window (minimised, tray) does not poll or redraw; it catches up the moment it is shown again.

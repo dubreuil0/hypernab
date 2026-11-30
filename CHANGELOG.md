@@ -4,6 +4,11 @@
 
 All released versions, newest first. Each version links to its release page. “Extension” is the browser extension, which is versioned separately and updates through the Chrome Web Store and Firefox Add-ons.
 
+## [0.22.8](https://github.com/dubreuil0/hypernab/releases/tag/v0.22.8) · 2026-12-01 · extension 0.12.4
+- A tidier main window: every download has a pause/resume button at the start of its row, the buttons above the list have words, and the search box is wide enough to read.
+- Columns stay lined up whatever a download is doing; column widths can be dragged again and are remembered.
+- Smaller status labels; the dense list stays one line per download.
+
 ## [0.22.7](https://github.com/dubreuil0/hypernab/releases/tag/v0.22.7) · 2026-11-30 · extension 0.12.4
 - The quality list in the extension's panel appears faster (about twice as fast in our test on a large video site), and the app uses less CPU while looking a video up.
 - The Download button on a video now always opens its panel on the first click.

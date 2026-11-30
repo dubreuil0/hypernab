@@ -35,7 +35,7 @@ Prepare once per machine (and again when the temp folder is cleaned): `npm run t
 | extension settings / capture switch | `node scripts/e2e/switch-e2e.js` |
 | list UI | `list-actions-check.js`, `list-browser-smoke.js`, `bulk-add-check.js`, `history-browser-smoke.js` |
 | texts / languages | `ui-language-check.js`, `language-settings-check.js`, `language-packs-check.js` |
-| design system / theme | `ds-check.js`, `appearance-browser-smoke.js`, `visual-matrix.js` |
+| design system / theme | `ds-check.js`, `appearance-browser-smoke.js`, `visual-matrix.js` (its list-area part, `layout-audit.js`: overlaps, clipped typing, text < 12 px, targets < 28 px, gaps < 6 px, column alignment with 0 shifts; ~4 minutes, Chromium only; `HD_LAYOUT_ONLY=1` / `HD_LAYOUT_QUICK=1` / `HD_LAYOUT_VERBOSE=1` / `HD_LAYOUT_SHOTS=<folder>`) |
 
 Most accept `firefox` / `chrome` arguments; the default is both. Browsers run headless; `HD_HEADED=1` shows them. Keep the screen on and do not use the mouse during desktop or headed runs.
 

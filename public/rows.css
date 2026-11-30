@@ -1,0 +1,211 @@
+/* Main window: header, paste bar, toolbar, column header and download rows (loaded last, so it wins over the older layout rules).
+   Rules of this file:
+   - One 8 px grid: every gap is 8, 16 or 24 px; text is never under 12 px; every click target is at least 28 px.
+   - Nothing that appears or changes moves anything else. Every row and the column header share ONE grid (--job-columns, see list-tools.js);
+     the three action slots, the status ring, the status badge, the counts on the bulk buttons and the "n selected" text have fixed places and
+     widths. Hover, selection and state changes only change colour or visibility.
+   - Flat colours, no blur, no shadows, no animation. */
+html[data-appearance] body .topbar { min-height:56px;gap:8px 24px;margin-bottom:8px;padding:8px 0;flex-wrap:wrap; }
+html[data-appearance] body .brand { min-height:32px;gap:8px;padding-inline:4px;font-size:max(16px,1.2rem); }
+html[data-appearance] body .brand img { width:24px;height:24px; }
+html[data-appearance] body .segmented { gap:8px;padding:4px;border-radius:8px; }
+html[data-appearance] body .seg { min-height:32px;padding:4px 12px;font-size:max(13px,1rem);border-radius:6px; }
+html[data-appearance] body .seg b { margin:0;margin-inline-start:8px;font-size:max(12px,.92rem); }
+html[data-appearance="dense"] body .seg { padding:4px 12px; }
+html[data-appearance] body .topbar-end { gap:8px; }
+html[data-appearance] body .conn { font-size:max(12px,.92rem); }
+html[data-appearance] body .topbar-end .btn.icon-only { width:32px;height:32px;padding:6px; }
+html[data-appearance] body .topbar-end .btn:not(.icon-only) { height:32px;padding:0 12px;gap:8px;font-size:max(13px,1rem); }
+html[data-appearance] body .fold-label { font-size:max(13px,1rem); }
+html[data-appearance] #view-downloads .url-row #open-bulk { height:32px;min-height:32px;margin:0;padding:0 12px;gap:8px;flex:none;font-size:max(13px,1rem); }
+@media (max-width:900px) { /* all the word labels of the header and the paste bar fold to icon + tooltip together */
+  html[data-appearance] body .fold-label { display:none; }
+  html[data-appearance] body .topbar-end .btn:not(.icon-only),html[data-appearance] #view-downloads .url-row #open-bulk { width:32px;padding:6px; }
+}
+
+html[data-appearance] body .segmented { min-width:0;max-width:100%;overflow-x:auto; }
+@media (max-width:650px) { html[data-appearance] body .shell { padding-inline:10px; } html[data-appearance] body .topbar { gap:8px; } }
+
+/* ---- paste bar: a block of its own, with room above and below ---- */
+html[data-appearance] #view-downloads .composer { margin:8px 0 16px;padding:0;border:0;border-radius:0;background:transparent; }
+html[data-appearance] #view-downloads #download-form { display:flex;align-items:center;gap:8px;position:relative; }
+html[data-appearance] #view-downloads .url-row { flex:1;min-width:0;min-height:44px;padding:0 8px 0 12px;gap:8px;flex-wrap:nowrap;align-items:center;border:1px solid var(--border);border-radius:8px;background:var(--panel); }
+html[data-appearance] #view-downloads .url-row:focus-within { border-color:var(--accent); }
+html[data-appearance] #view-downloads .url-row>input { flex:1;min-width:0;height:36px;padding:0;border:0;background:transparent;color:var(--text);font-size:max(14px,1.05rem);outline:none; }
+html[data-appearance] #view-downloads .url-row>input::placeholder { color:var(--muted);opacity:1; }
+html[data-appearance] #view-downloads .url-row .btn { width:auto;min-height:32px;height:32px;margin:0;padding:4px 12px;flex:none; }
+html[data-appearance] #view-downloads .url-row .btn.icon-only { width:32px;padding:6px; }
+html[data-appearance] #view-downloads .more>summary { min-height:32px;display:inline-flex;align-items:center;gap:8px;padding:4px 8px;font-size:max(13px,.95rem); }
+html[data-appearance] #view-downloads .clip-banner { margin-bottom:16px; }
+@media (max-width:800px) { html[data-appearance] #view-downloads #download-form { flex-wrap:wrap; } html[data-appearance] #view-downloads .url-row { flex:1 1 100%; } } /* the options line goes under the paste bar, the link keeps its room */
+@media (max-width:560px) { html[data-appearance] #view-downloads .url-row .btn.primary>span { display:none; } }
+html[data-appearance] #view-downloads .clip-banner .btn { min-height:28px; }
+
+/* ---- toolbar: line 1 = title, counts, search/sort/columns; line 2 = selection, bulk buttons, "at the same time" ---- */
+html[data-appearance] #view-downloads .queue-top { display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:0 0 8px; }
+html[data-appearance] #view-downloads :is(.queue-head,.list-actions) { display:contents; }
+html[data-appearance] #view-downloads .queue-top::after { content:'';order:4;flex:0 0 100%;height:0;margin:-8px 0; }
+html[data-appearance] #view-downloads .queue-head h2 { order:1;margin:0;display:flex;align-items:center;gap:8px;font-size:max(16px,1.2rem);white-space:nowrap; }
+html[data-appearance] #view-downloads .queue-head h2 .count { margin:0;font-size:max(12px,.95rem);font-weight:400;color:var(--muted); }
+html[data-appearance] #view-downloads .queue-stats { order:2;flex:1 1 auto;display:flex;flex-wrap:wrap;gap:8px 24px;margin:0;font-size:max(12px,.95rem);white-space:nowrap; }
+html[data-appearance] #view-downloads .queue-stats { align-items:center; }
+html[data-appearance] #view-downloads .stat { display:inline-flex;align-items:baseline;gap:8px; }
+html[data-appearance] #view-downloads :is(.stat-label,.stat strong,.stat strong small) { font-size:max(12px,.95rem); }
+html[data-appearance] #view-downloads .stat-label { color:var(--muted); }
+html[data-appearance] #view-downloads .list-actions .list-tools { order:3;display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0;margin-inline-start:auto; }
+html[data-appearance] #view-downloads .select-group { order:5;display:flex;flex-wrap:wrap;max-width:100%;align-items:center;gap:8px;margin:0; }
+html[data-appearance] #view-downloads #list-buttons { order:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0; }
+html[data-appearance] #view-downloads .queue-limit-field { order:7;margin-inline-start:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%;white-space:nowrap;font-size:max(12px,.95rem); }
+html[data-appearance] #view-downloads #automation-bar { order:9;flex:0 0 100%; }
+html[data-appearance] #view-downloads .queue-limit-field .ql-short { display:none; }
+html[data-appearance] #view-downloads :is(.queue-limit-unit,.queue-limit-field label,.queue-limit-field span) { font-size:max(12px,.95rem); }
+html[data-appearance] #view-downloads .hd-toggle { display:inline-flex;align-items:center;gap:8px;min-height:28px;font-size:max(12px,.95rem); }
+html[data-appearance] #view-downloads #queue-limit-num { display:inline-flex;align-items:center;gap:8px; }
+html[data-appearance] #view-downloads #queue-limit-num .hd-icon-btn { width:28px;height:28px;min-height:28px;padding:0; }
+html[data-appearance] #view-downloads #queue-limit-count { width:3em;height:28px;min-height:28px;padding:0 4px;text-align:center;font-size:max(13px,1rem); }
+html[data-appearance] #view-downloads .select-group .check { display:inline-flex;align-items:center;gap:8px;min-height:28px;font-size:max(12px,.95rem); }
+html[data-appearance] #view-downloads .select-menu>summary { width:28px;height:28px;min-height:28px;padding:0; }
+/* "n selected" is a fixed item at the end of the stats line: the text may change, the place does not */
+html[data-appearance] #view-downloads .stat-selected { display:inline-flex;align-items:center;gap:4px;width:13em;flex:0 1 13em; }
+html[data-appearance] #view-downloads #selected-count { flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:max(12px,.95rem);color:var(--accent); }
+html[data-appearance] #view-downloads #deselect-all { flex:none;width:28px;height:28px;min-height:28px;padding:0; }
+html[data-appearance] #view-downloads .idle { visibility:hidden; }
+html[data-appearance] #view-downloads #list-buttons .btn { height:32px;min-height:32px;padding:0 12px;gap:8px;font-size:max(13px,1rem); }
+html[data-appearance] #view-downloads #list-buttons .btn>span:not(.cnt) { display:inline; }
+html[data-appearance] #view-downloads #list-buttons .btn .cnt { display:inline-block;min-width:2ch;text-align:center;font-size:max(12px,.92rem);font-variant-numeric:tabular-nums; }
+html[data-appearance] #view-downloads #list-buttons .btn[data-count]::after { content:none; }
+html[data-appearance] #view-downloads #list-buttons[data-selection="none"] .btn:not(:disabled):not(.danger) { color:var(--muted); }
+html[data-appearance] #view-downloads .list-search { display:flex;align-items:center;gap:8px;flex:0 1 320px;width:320px;min-width:240px;height:36px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--muted); }
+html[data-appearance] #view-downloads .list-search input { flex:1;width:auto;min-width:0;height:32px;padding:0;border:0;background:transparent;color:var(--text);font-size:max(13px,1rem);outline:none; }
+html[data-appearance] #view-downloads .list-search input::placeholder { color:var(--muted);opacity:1; }
+html[data-appearance] #view-downloads .list-search:focus-within { border-color:var(--accent); }
+html[data-appearance] #view-downloads .list-tools .field.inline { display:inline-flex;align-items:center;gap:8px; }
+html[data-appearance] #view-downloads .list-tools .field.inline>span:first-child { display:inline;font-size:max(12px,.95rem);color:var(--muted); }
+html[data-appearance] #view-downloads .list-tools :is(.hd-select-btn,.btn.sm,.btn.icon-only) { min-height:32px;height:32px; }
+html[data-appearance] #view-downloads .list-tools .btn.icon-only { width:32px;padding:6px; }
+html[data-appearance] #view-downloads .list-tools .btn.sm:not(.icon-only) { padding:0 12px;gap:8px; }
+html[data-appearance] #view-downloads #list-notice { display:block;min-height:20px;margin:0;line-height:20px;font-size:max(12px,.92rem);color:var(--muted); }
+html[data-appearance] #view-downloads .foot-hint { margin:8px 12px;font-size:max(12px,.9rem); }
+
+/* ---- column header and rows: one grid ---- */
+html[data-appearance] #view-downloads #job-columns { display:grid;grid-template-columns:var(--job-columns);gap:8px;align-items:center;min-height:36px;padding:0 12px;font-size:max(12px,.92rem);color:var(--muted); }
+html[data-appearance] #view-downloads .col-head { display:flex;align-items:center;min-width:0; }
+html[data-appearance] #view-downloads .col-head .col-sort { height:28px;min-height:28px;min-width:28px;gap:6px;max-width:100%;font-size:max(12px,.92rem); }
+html[data-appearance] #view-downloads .col-head:is([data-col="size"],[data-col="speed"],[data-col="eta"]) { justify-content:flex-end; }
+html[data-appearance] #view-downloads .col-head[data-col="state"] { justify-content:flex-start;padding-inline-start:8px; }
+html[data-appearance] #view-downloads .col-actions { font-size:max(12px,.92rem);text-align:end; }
+html[data-appearance] #view-downloads .job { padding:0 12px;margin:0;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent; }
+html[data-appearance] #view-downloads .job:hover { background:var(--hover); }
+html[data-appearance] #view-downloads .job.job-selected { background:var(--accent-soft); }
+html[data-appearance] #view-downloads .job-top { display:grid;grid-template-columns:var(--job-columns);gap:8px;align-items:center;min-height:56px;padding:6px 0; }
+html[data-appearance="normal"] #view-downloads .job-top { min-height:68px;padding:10px 0; } /* Normal: more air per row; every row of a layout has the same height */
+html[data-appearance] #view-downloads .job-top>* { grid-column:auto;grid-row:1;order:0;min-width:0;margin:0; }
+html[data-appearance] #view-downloads .job-select { display:grid;place-items:center;width:28px;height:28px;min-height:28px;justify-self:center; }
+html[data-appearance] #view-downloads .job .reorder-handle { width:28px!important;min-width:28px;height:28px;min-height:28px;padding:0!important;border:0;background:transparent;opacity:0;justify-self:center; }
+html[data-appearance] #view-downloads .job .reorder-handle .ic { width:14px;height:14px; }
+html[data-appearance] #view-downloads .job:hover .reorder-handle,html[data-appearance] #view-downloads .job:focus-within .reorder-handle { opacity:1; }
+html[data-appearance] #view-downloads .job:hover .reorder-handle.reorder-off,html[data-appearance] #view-downloads .job:focus-within .reorder-handle.reorder-off { opacity:.4; }
+@media (hover:none) { html[data-appearance] #view-downloads .job .reorder-handle { opacity:1; } }
+
+/* the status ring: same size and place in every state */
+.job-ring { position:relative;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--text);justify-self:center; }
+button.job-ring:hover:not(:disabled) { background:var(--hover-2); }
+.job-ring .ring { position:absolute;inset:0;width:36px;height:36px;fill:none; }
+.job-ring .ring-track { stroke:var(--track);stroke-width:3; }
+.job-ring .ring-arc { stroke:var(--accent);stroke-width:3;stroke-linecap:round; }
+.job-ring .ic { position:relative;width:16px;height:16px; }
+.job-ring.paused .ring-arc,.job-ring.interrupted .ring-arc,.job-ring.held .ring-arc { stroke:var(--warn-text); }
+.job-ring.failed .ring-arc,.job-ring.failed .ring-track { stroke:var(--danger); }
+.job-ring.failed { color:var(--danger); }
+.job-ring.completed .ring-track { stroke:var(--ok-text); }
+.job-ring.completed { color:var(--ok-text); }
+.job-ring.cancelled,.job-ring.queued { color:var(--muted); }
+
+/* the name and, under it, the thin bar */
+html[data-appearance] #view-downloads .job-info { display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0; }
+html[data-appearance] #view-downloads .job-title { height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:max(14px,1.05rem);font-weight:500;line-height:20px; }
+html[data-appearance] #view-downloads .job-sub { display:grid;grid-template-columns:minmax(0,1fr) 4ch;align-items:center;gap:8px;height:16px;font-size:max(12px,.9rem);color:var(--muted);font-variant-numeric:tabular-nums; }
+html[data-appearance] #view-downloads .job-bar { height:4px;border-radius:2px;background:var(--track);overflow:hidden; }
+html[data-appearance] #view-downloads .job-bar.blank { background:transparent; }
+html[data-appearance] #view-downloads .job-bar svg { display:block; }
+html[data-appearance] #view-downloads .job-bar rect { fill:var(--accent); }
+html[data-appearance] #view-downloads .job[data-status="paused"] .job-bar rect,html[data-appearance] #view-downloads .job[data-status="interrupted"] .job-bar rect { fill:var(--warn-text); }
+html[data-appearance] #view-downloads .job[data-status="failed"] .job-bar rect { fill:var(--danger); }
+html[data-appearance] #view-downloads .job-pct { text-align:end;white-space:nowrap; }
+html[data-appearance] #view-downloads :is(.sub-speed,.sub-eta) { display:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:end; }
+html[data-appearance] #view-downloads #job-list.fold-speed .job-sub { grid-template-columns:minmax(0,1fr) 4ch 8em; }
+html[data-appearance] #view-downloads #job-list.fold-eta .job-sub { grid-template-columns:minmax(0,1fr) 4ch 9em; }
+html[data-appearance] #view-downloads #job-list.fold-speed.fold-eta .job-sub { grid-template-columns:minmax(0,1fr) 4ch 8em 9em; }
+html[data-appearance] #view-downloads #job-list.fold-speed .sub-speed,html[data-appearance] #view-downloads #job-list.fold-eta .sub-eta { display:block;grid-column:3; }
+html[data-appearance] #view-downloads #job-list.fold-speed.fold-eta .sub-eta { grid-column:4; }
+
+/* everything folded (the narrowest window, or a big zoom): only the name and the bar stay in the line under it (the tooltips keep the rest) */
+html[data-appearance] #view-downloads #job-list.fold-state.fold-state.fold-state .job-sub { grid-template-columns:minmax(0,1fr) 4ch;grid-template-rows:16px 16px;height:auto; }
+html[data-appearance] #view-downloads #job-list.fold-state .job-top { min-height:76px; }
+html[data-appearance] #view-downloads #job-list.fold-state :is(.sub-speed,.sub-eta) { display:none; }
+html[data-appearance] #view-downloads #job-list.fold-state .sub-all { display:block;grid-column:1 / -1; }
+html[data-appearance] #view-downloads .sub-all { display:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+
+/* size, speed, remaining: numbers end-aligned in their fixed columns */
+html[data-appearance] #view-downloads .compact-cell { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:end;font-size:max(12px,.95rem);font-variant-numeric:tabular-nums; }
+html[data-appearance] #view-downloads .compact-size { color:var(--muted); }
+
+/* the status badge: one fixed width, only the text and the tone change */
+/* small and calm: the badge hugs its text, starts at the same x in every row (left of the fixed status column, mirrored in RTL) */
+html[data-appearance] #view-downloads .job-state { display:block;justify-self:start;max-width:100%;height:20px;margin:0;padding:0 8px;border-radius:10px;background:var(--chip);color:var(--text);font-size:12px;line-height:20px;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+html[data-appearance="normal"] #view-downloads .job-state { height:22px;line-height:22px;border-radius:11px; }
+html[data-appearance] #view-downloads .job-state.running { background:var(--accent-soft);color:var(--accent); }
+html[data-appearance] #view-downloads .job-state:is(.paused,.interrupted,.held) { background:var(--warn-bg);color:var(--warn-text); }
+html[data-appearance] #view-downloads .job-state.queued { color:var(--muted); }
+html[data-appearance] #view-downloads .job-state.failed { background:var(--danger-bg);color:var(--danger); }
+html[data-appearance] #view-downloads .job-state.completed { background:color-mix(in srgb,var(--ok-text) 14%,var(--panel));color:var(--ok-text); }
+html[data-appearance] #view-downloads .job-state.cancelled { background:var(--chip);color:var(--muted); }
+html[data-appearance] #view-downloads .job-state.flagged { margin:0;padding:0 8px;cursor:pointer; }
+html[data-appearance] #view-downloads .job-state .ic { width:12px;height:12px;margin-inline-start:6px;vertical-align:-2px; }
+
+/* three fixed action slots: [contextual: cancel / retry / open file] [folder] [more]; an empty slot keeps its place */
+html[data-appearance] #view-downloads .job-actions { display:grid;grid-template-columns:repeat(3,28px);gap:6px;justify-content:end;margin:0;padding:0; }
+html[data-appearance] #view-downloads .slot { display:grid;place-items:center;width:28px;height:28px; }
+html[data-appearance] #view-downloads .slot .btn.icon-only { width:28px;height:28px;min-height:28px;padding:5px;color:var(--muted); }
+html[data-appearance] #view-downloads .job:hover .slot .btn.icon-only:not(:disabled),html[data-appearance] #view-downloads .job:focus-within .slot .btn.icon-only:not(:disabled) { color:var(--text); }
+html[data-appearance] #view-downloads .slot .btn.icon-only:hover:not(:disabled) { background:var(--hover-2); }
+html[data-appearance] #view-downloads .job-details { display:block;padding:4px 12px 8px;padding-inline-start:88px; }
+html[data-appearance] #view-downloads .job:not(.details-open) .job-details { display:none; }
+html[data-appearance] #view-downloads .compact-source { display:block; }
+html[data-appearance] #view-downloads .job-details-toggle { display:none; }
+html[data-appearance] #view-downloads .empty { padding:40px 16px; }
+html[data-appearance] #view-downloads .empty strong { font-size:max(15px,1.1rem); }
+html[data-appearance] #view-downloads .empty p { font-size:max(12px,.95rem);color:var(--muted); }
+[dir="rtl"] #view-downloads :is(.job-state,.job-actions) { margin:0; }
+[dir="rtl"] #view-downloads .job-title { text-align:right; }
+[dir="rtl"] #view-downloads .job-details>* { unicode-bidi:plaintext; }
+[dir="rtl"] #view-downloads :is(.job-sub,.job-pct,.sub-speed,.sub-eta) { unicode-bidi:plaintext; }
+
+/* ---- column dividers: on the side that faces the name; dragging toward the name widens the column (header and rows share one template) ---- */
+html[data-appearance] #view-downloads .col-head { position:relative; }
+html[data-appearance] #view-downloads .col-resize { left:auto;right:auto;inset-inline-start:-8px;top:0;bottom:0;width:12px; }
+html[data-appearance] #view-downloads .col-resize::after { left:5px;top:6px;bottom:6px; }
+html[data-appearance] #view-downloads .col-resize:focus-visible { outline:2px solid var(--accent);outline-offset:-2px;border-radius:4px; }
+
+/* ---- Dense (the default) and Compact: ONE line per row while nothing is folded: Dense ~28 px, Compact ~40 px (as before the redesign).
+   The ring has a 28 px box, the progress is a 2 px bar along the bottom edge of the name cell, the percentage sits in the size cell. ---- */
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads #job-columns { min-height:30px; }
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads .job-ring { width:28px;height:28px; }
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads .job-ring .ring { inset:2px;width:24px;height:24px; }
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads .job-ring .ic { width:14px;height:14px; }
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads #job-list:not(.folded) .job-top { min-height:28px;padding:0; }
+html[data-appearance="compact"] #view-downloads #job-list:not(.folded) .job-top { min-height:40px; }
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads #job-list:not(.folded) .job-info { position:relative;align-self:stretch;justify-content:center; }
+html[data-appearance] #view-downloads #job-list { scrollbar-gutter:stable; } /* a scrollbar appearing (more rows, opened details) must not push the columns sideways */
+
+/* Dense and Compact (one line): the size cell holds [size text | small bar WITH its track | percentage] in three fixed slots, end-aligned,
+   so the bar and the % sit at the same x in every row; the line under the name is only for Normal and for folded layouts */
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads #job-list:not(.folded) .compact-size { display:grid;grid-template-columns:minmax(0,1fr) 4.5em 2.9em;align-items:center;column-gap:8px; }
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads #job-list:not(.folded) .dn-text { min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:end;white-space:nowrap; }
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads #job-list:not(.folded) .dn-bar { height:4px;border-radius:2px;background:var(--track);overflow:hidden; }
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads #job-list:not(.folded) .dn-bar.blank { background:transparent; }
+html #view-downloads .dn-bar svg { display:block; }
+html #view-downloads .dn-bar rect { fill:var(--accent); }
+html #view-downloads .job[data-status="paused"] .dn-bar rect,html #view-downloads .job[data-status="interrupted"] .dn-bar rect { fill:var(--warn-text); }
+html #view-downloads .job[data-status="failed"] .dn-bar rect { fill:var(--danger); }
+html:is([data-appearance="dense"],[data-appearance="compact"]) #view-downloads #job-list:not(.folded) .dn-pct { text-align:end;color:var(--text);white-space:nowrap; }

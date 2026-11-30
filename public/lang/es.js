@@ -815,6 +815,8 @@ globalThis.HypernabText.addLanguage("es", {
   "e.name.sort-by-type": "Orden por tipo",
   "e.add-1-max-links-at-once": "Añade de 1 a {max} enlaces a la vez.",
   "app.bulk.open": "Añadir varios enlaces",
+  "app.bulk.short": "Varios enlaces",
+  "app.col.resetWidths": "Restablecer anchos de columna",
   "app.bulk.title": "Añadir varios enlaces",
   "app.bulk.hint": "Pega los enlaces, uno por línea (hasta 100). Un archivo se toma como una descarga del navegador; una página va al motor multimedia con la mejor calidad. Los enlaces que ya están en la lista se omiten.",
   "app.bulk.placeholder": "Un enlace por línea",

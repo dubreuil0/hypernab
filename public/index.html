@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-appearance="dense" data-text-size="normal">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hypernab</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/reorder.css"><link rel="stylesheet" href="/compact.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/rtl.css"><link rel="stylesheet" href="/ds.css"><script src="/appearance.js"></script><script src="/ds.js"></script><script src="/strings.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hypernab</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/reorder.css"><link rel="stylesheet" href="/compact.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/rtl.css"><link rel="stylesheet" href="/ds.css"><link rel="stylesheet" href="/rows.css"><script src="/appearance.js"></script><script src="/ds.js"></script><script src="/strings.js"></script></head>
 <body>
   <!-- One icon set for the whole app: 24px grid, 1.8px rounded strokes (filled where a solid shape reads better). -->
   <svg class="sprite" aria-hidden="true">
@@ -57,8 +57,8 @@
       <div class="topbar-end">
         <span class="conn" id="connection"><i></i><span data-i18n="app.connecting">Connecting</span></span>
         <button class="btn icon-only ghost" id="focus-toggle" title="Focus view (hide the address area)" aria-label="Focus view" aria-pressed="false" data-i18n-title="app.focus.title" data-i18n-aria="app.focus"><svg class="ic"><use href="#i-expand"/></svg></button>
-        <button class="btn icon-only ghost" id="open-settings" title="Settings" aria-label="Settings" data-i18n-title="app.settings" data-i18n-aria="app.settings"><svg class="ic"><use href="#i-settings"/></svg></button>
-        <button class="btn icon-only ghost" id="open-history" title="Download history" aria-label="Download history" aria-pressed="false" data-i18n-title="app.history.title" data-i18n-aria="app.history.title"><svg class="ic"><use href="#i-clock"/></svg></button>
+        <button class="btn ghost" id="open-settings" title="Settings" aria-label="Settings" data-i18n-title="app.settings" data-i18n-aria="app.settings"><svg class="ic"><use href="#i-settings"/></svg><span class="fold-label" data-i18n="app.settings">Settings</span></button>
+        <button class="btn ghost" id="open-history" title="Download history" aria-label="Download history" aria-pressed="false" data-i18n-title="app.history.title" data-i18n-aria="app.history.title"><svg class="ic"><use href="#i-clock"/></svg><span class="fold-label" data-i18n="app.history">History</span></button>
       </div>
     </header>
 
@@ -71,7 +71,7 @@
             <svg class="ic muted"><use href="#i-link"/></svg>
             <input id="url" type="url" placeholder="Paste a video page or a media link" required autocomplete="off" data-i18n-placeholder="app.url.placeholder">
             <button class="btn primary" id="add-button" type="submit"><span data-i18n="app.fetchQualities">Get qualities</span></button>
-            <button class="btn icon-only ghost" id="open-bulk" type="button" title="Add several links" aria-label="Add several links" data-i18n-title="app.bulk.open" data-i18n-aria="app.bulk.open"><svg class="ic"><use href="#i-list"/></svg></button>
+            <button class="btn ghost" id="open-bulk" type="button" title="Add several links" aria-label="Add several links" data-i18n-title="app.bulk.open" data-i18n-aria="app.bulk.open"><svg class="ic"><use href="#i-list"/></svg><span class="fold-label" data-i18n="app.bulk.short">Several links</span></button>
           </div>
           <details class="more"><summary><svg class="ic sm"><use href="#i-chevron"/></svg><span data-i18n="app.options">Options</span></summary>
             <div class="more-grid">
@@ -112,6 +112,7 @@
 <span class="stat"><span class="stat-label" data-i18n="app.active">Active</span> <strong id="stat-active">0</strong></span>
 <span class="stat"><span class="stat-label" data-i18n="app.totalSpeed">Total speed</span> <strong id="stat-speed">0 <small>B/s</small></strong></span>
 <span class="stat"><span class="stat-label" data-i18n="app.filter.completed">Completed</span> <strong id="stat-complete">0</strong></span>
+<span class="stat stat-selected"><span id="selected-count" aria-live="polite"></span><button class="btn sm ghost icon-only" id="deselect-all" type="button" title="Clear the selection" aria-label="Clear the selection" data-i18n-title="app.deselect" data-i18n-aria="app.deselect" disabled><svg class="ic sm"><use href="#i-x"/></svg></button></span>
 </p>
 <div class="queue-limit-field" role="group" aria-labelledby="queue-limit-label" title="Unticked: every download starts at once. Ticked: at most this many run at the same time and the rest wait their turn." data-i18n-title="app.concurrent.hint">
 <label class="hd-toggle"><input type="checkbox" class="hd-check" id="queue-limit-on"><span id="queue-limit-label"><span class="ql-full" data-i18n="app.concurrent">At most</span><span class="ql-short" data-i18n="app.concurrent.short">Max</span></span></label>
@@ -131,22 +132,20 @@
 <button type="button" class="btn sm ghost" data-select="paused"><svg class="ic sm"><use href="#i-pause"/></svg><span data-i18n="app.phase.paused">Paused</span></button>
 <button type="button" class="btn sm ghost" data-select="running"><svg class="ic sm"><use href="#i-download"/></svg><span data-i18n="app.phase.downloading">Downloading</span></button>
 </div></details>
-<span id="selected-count" class="muted-text" aria-live="polite"></span>
-<button class="btn sm ghost icon-only" id="deselect-all" type="button" title="Clear the selection" aria-label="Clear the selection" data-i18n-title="app.deselect" data-i18n-aria="app.deselect" hidden><svg class="ic sm"><use href="#i-x"/></svg></button>
 </div>
 <div class="toolbar" id="list-buttons" role="group" aria-label="Download actions" data-i18n-aria="app.actions">
-<button class="btn sm" id="act-pause" type="button"><svg class="ic"><use href="#i-pause"/></svg><span id="act-pause-label">Pause</span></button>
-<button class="btn sm" id="act-resume" type="button"><svg class="ic"><use href="#i-play"/></svg><span id="act-resume-label">Resume</span></button>
-<button class="btn sm" id="act-retry" type="button" hidden><svg class="ic"><use href="#i-reset"/></svg><span id="act-retry-label">Retry failed</span></button>
-<button class="btn sm danger" id="act-cancel" type="button"><svg class="ic"><use href="#i-x"/></svg><span id="act-cancel-label">Cancel</span></button>
-<button class="btn sm ghost" id="act-clear" type="button"><svg class="ic"><use href="#i-trash"/></svg><span id="act-clear-label">Remove from the list</span></button>
+<button class="btn sm" id="act-pause" type="button"><svg class="ic"><use href="#i-pause"/></svg><span id="act-pause-label">Pause</span><span class="cnt" aria-hidden="true"></span></button>
+<button class="btn sm" id="act-resume" type="button"><svg class="ic"><use href="#i-play"/></svg><span id="act-resume-label">Resume</span><span class="cnt" aria-hidden="true"></span></button>
+<button class="btn sm" id="act-retry" type="button"><svg class="ic"><use href="#i-reset"/></svg><span id="act-retry-label">Retry failed</span><span class="cnt" aria-hidden="true"></span></button>
+<button class="btn sm danger" id="act-cancel" type="button"><svg class="ic"><use href="#i-x"/></svg><span id="act-cancel-label">Cancel</span><span class="cnt" aria-hidden="true"></span></button>
+<button class="btn sm ghost" id="act-clear" type="button"><svg class="ic"><use href="#i-trash"/></svg><span id="act-clear-label">Remove from the list</span><span class="cnt" aria-hidden="true"></span></button>
 </div>
 <div class="list-tools" role="group" aria-label="List tools" data-i18n-aria="app.listTools">
           <label class="list-search"><svg class="ic sm"><use href="#i-search"/></svg><input id="list-search" type="search" placeholder="Search: name or site (Ctrl+F)" aria-label="Search downloads" autocomplete="off" maxlength="100" data-i18n-placeholder="app.search.placeholder" data-i18n-aria="app.search.aria"></label>
           <label class="field inline"><span data-i18n="app.sort">Sort</span><span class="select"><select id="list-sort" aria-label="Visual sorting" data-i18n-aria="app.sort.visual">
             <option value="queue" data-i18n="app.sort.queue">List order</option><option value="name" data-i18n="app.col.name">Name</option><option value="size" data-i18n="app.col.size">Size</option><option value="status" data-i18n="app.col.status">Status</option><option value="date" data-i18n="app.col.added">Added</option></select><svg class="ic sm"><use href="#i-chevron"/></svg></span></label>
-          <button class="btn sm ghost" id="sort-direction" title="Sort direction" aria-label="Sort direction: ascending" hidden data-i18n-title="app.sort.direction" data-i18n-aria="app.sort.direction.asc"><svg class="ic"><use href="#i-sort"/></svg></button>
-          <button class="btn sm ghost" id="sort-reset" hidden><svg class="ic"><use href="#i-list"/></svg><span data-i18n="app.sort.back">Back to list order</span></button>
+          <button class="btn sm ghost icon-only idle" id="sort-direction" title="Sort direction" aria-label="Sort direction: ascending" data-i18n-title="app.sort.direction" data-i18n-aria="app.sort.direction.asc" disabled><svg class="ic"><use href="#i-sort"/></svg></button>
+          <button class="btn sm ghost icon-only idle" id="sort-reset" title="Back to list order" aria-label="Back to list order" data-i18n-title="app.sort.back" data-i18n-aria="app.sort.back" disabled><svg class="ic"><use href="#i-list"/></svg></button>
           <details class="layout-menu" id="layout-menu"><summary class="btn sm ghost" title="Columns and layout" aria-label="Columns and layout" data-i18n-title="app.columns.title" data-i18n-aria="app.columns.title"><svg class="ic"><use href="#i-columns"/></svg><span data-i18n="app.columns">Columns</span></summary>
             <div class="layout-pop" role="group" aria-label="Columns" data-i18n-aria="app.columns">
               <p id="layout-mode" class="hint" aria-live="polite"></p>
@@ -154,7 +153,7 @@
               <label class="check"><input type="checkbox" data-col="speed"><span data-i18n="app.col.speed">Speed</span></label>
               <label class="check"><input type="checkbox" data-col="eta"><span data-i18n="app.col.remaining">Remaining</span></label>
               <label class="check"><input type="checkbox" data-col="state"><span data-i18n="app.col.status">Status</span></label>
-              <button class="btn sm" id="layout-fit" type="button"><svg class="ic"><use href="#i-expand"/></svg><span data-i18n="app.fit">Fit to screen</span></button>
+              <button class="btn sm" id="layout-fit" type="button"><svg class="ic"><use href="#i-expand"/></svg><span data-i18n="app.col.resetWidths">Reset column widths</span></button>
               <button class="btn sm ghost" id="layout-reset" type="button"><svg class="ic"><use href="#i-reset"/></svg><span data-i18n="app.layout.reset">Reset the layout</span></button>
             </div></details>
 </div>

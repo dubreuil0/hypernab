@@ -815,6 +815,8 @@ globalThis.HypernabText.addLanguage("ar", {
   "e.name.sort-by-type": "الفرز حسب النوع",
   "e.add-1-max-links-at-once": "أضف من 1 إلى {max} من الروابط دفعة واحدة.",
   "app.bulk.open": "إضافة عدة روابط",
+  "app.bulk.short": "عدة روابط",
+  "app.col.resetWidths": "إعادة ضبط عرض الأعمدة",
   "app.bulk.title": "إضافة عدة روابط",
   "app.bulk.hint": "الصق الروابط، رابطًا في كل سطر (حتى 100). يُعامَل الملف كتنزيل من المتصفح؛ وتذهب الصفحة إلى محرّك الوسائط بأفضل جودة. تُتخطى الروابط الموجودة في القائمة.",
   "app.bulk.placeholder": "رابط واحد في كل سطر",

@@ -148,19 +148,22 @@ try {
   await evaluate('document.querySelector("#set-textSize").value="normal";document.querySelector("#set-textSize").dispatchEvent(new Event("change"))');
   await browserUntil(async () => (await call('/api/settings')).textSize === 'normal');
   await evaluate('document.querySelector("#close-settings").click()');
-  await browserUntil(() => evaluate(`!!document.querySelector('[data-job-action="${job.id}-details"]')`));
-  await evaluate(`document.querySelector('[data-job-action="${job.id}-details"]').click();document.querySelector('[data-job-action="${job.id}-details"]').focus()`);
+  // The row's three action slots: the details are in the ⋮ menu (the last item); the menu closes and the details open without moving the row's columns.
+  await browserUntil(() => evaluate(`!!document.querySelector('[data-job-action="${job.id}-more"]')`));
+  const columnsBefore = await evaluate(`[...document.querySelectorAll('[data-job-id="${job.id}"] .job-top > *')].map(e => Math.round(e.getBoundingClientRect().left))`);
+  const toggleDetails = async () => { await evaluate(`document.querySelector('[data-job-action="${job.id}-more"]').click()`); await browserUntil(() => evaluate(`!document.getElementById('row-menu').hidden`)); await evaluate(`[...document.querySelectorAll('#row-menu .menu-item')].find(b => b.querySelector('use')?.getAttribute('href') === '#i-chevron').click()`); };
+  await toggleDetails();
   await wait(2100);
-  assert.equal(await evaluate(`document.querySelector('[data-job-action="${job.id}-details"]').getAttribute('aria-expanded')`), 'true');
-  assert.equal(await evaluate(`document.activeElement.dataset.jobAction`), `${job.id}-details`);
   assert.equal(await evaluate(`getComputedStyle(document.getElementById('details-${job.id}')).display`), 'block');
   assert.equal(await evaluate(`document.getElementById('details-${job.id}').textContent.includes('İlk aktarım ölçümü')`), true);
-  await evaluate(`document.querySelector('[data-job-action="${job.id}-details"]').click()`);
+  const columnsOpen = await evaluate(`[...document.querySelectorAll('[data-job-id="${job.id}"] .job-top > *')].map(e => Math.round(e.getBoundingClientRect().left))`);
+  assert.deepEqual(columnsOpen, columnsBefore, 'opening the details moves no column ' + JSON.stringify({ columnsBefore, columnsOpen }));
+  await toggleDetails();
   assert.equal(await evaluate(`getComputedStyle(document.getElementById('details-${job.id}')).display`), 'none');
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('button.btn')].filter(b=>!b.querySelector('svg')).map(b=>b.id)`), []);
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('use')].map(u=>u.getAttribute('href')).filter(h=>h?.startsWith('#')&&!document.getElementById(h.slice(1)))`), []);
   assert.equal(await evaluate(`document.querySelectorAll('#i-pause rect').length`), 2);
-  console.log(`OK default dense, both views, real settings controls, persistent details/focus, all action SVGs (row ${compactHeight}px vs ${normalHeight}px)`);
+  console.log(`OK default dense, both views, real settings controls, details from the ⋮ menu, all action SVGs (row ${compactHeight}px vs ${normalHeight}px)`);
   // Stub ONLY Explorer side effects in this isolated Electron instance; exercise the real renderer -> IPC -> engine lookup.
   await mainEval(`globalThis.__locationCalls=[];globalThis.__locationShell={open:${electron}.shell.openPath,select:${electron}.shell.showItemInFolder};${electron}.shell.openPath=async p=>{globalThis.__locationCalls.push(['open',p]);return ''};${electron}.shell.showItemInFolder=p=>{globalThis.__locationCalls.push(['select',p])}`);
   await browserUntil(() => evaluate(`!!document.querySelector('[data-job-location="${job.id}"]')`));

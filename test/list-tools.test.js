@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DownloadQueue } from '../src/downloads.js';
-import { searchJobs, sortJobs, normalizeLayout, gridTemplate, minimumWidth, clampWidth, fitWidth, autoWidth, effectiveLayout, isAuto } from '../public/list-tools.js';
+import { searchJobs, sortJobs, normalizeLayout, gridTemplate, minimumWidth, clampWidth, effectiveLayout, isAuto, FIXED, WIDTHS } from '../public/list-tools.js';
 
 const jobs = [
   { id: 'a', title: 'Zeytin Belgeseli', host: 'ornek.org', status: 'completed', total: 500, createdAt: '2026-01-02T00:00:00Z' },
@@ -30,26 +30,36 @@ test('visual sort is stable, keeps unknown sizes last and leaves queue order alo
 test('layout normalisation only keeps known columns and sane numbers', () => {
   const n = normalizeLayout({ widths: { name: 300, size: 5, evil: 100, speed: 90.5 }, hidden: ['size', 'name', 'size', 'x'], focus: 'yes' });
   assert.deepEqual(n, { widths: { name: 300 }, hidden: ['size'], focus: false });
-  assert.equal(gridTemplate(n), '24px 24px 300px 90px 100px 130px minmax(152px,1fr)');
-  assert.equal(gridTemplate(normalizeLayout(null)), '24px 24px minmax(110px,1fr) 160px 90px 100px 130px 152px');
-  assert.equal(gridTemplate(normalizeLayout(null)).split(' ').length, 8);
-  assert.equal(gridTemplate(n).split(' ').length, 7);
-  assert.ok(minimumWidth(normalizeLayout({ hidden: ['size', 'speed', 'eta', 'state'] })) < minimumWidth(normalizeLayout(null)));
-  assert.equal(clampWidth('speed', 1), 64); assert.equal(clampWidth('name', 99999), 1600);
-  assert.equal(fitWidth('name', [5000]), 700); assert.equal(fitWidth('eta', [10]), 64);
+  assert.equal(clampWidth('speed', 1), 70); assert.equal(clampWidth('speed', 9999), 220); assert.equal(clampWidth('name', 99999), 1600);
+  assert.equal(clampWidth('state', 10), 128, 'the status column never drops under the longest ordinary status');
 });
-test('automatic widths grow with the window within limits; narrow space hides Kalan then Hız only for now', () => {
-  assert.equal(autoWidth('size', 900), 150); assert.equal(autoWidth('size', 5000), 220); assert.equal(autoWidth('name', 1200), undefined);
-  assert.ok(autoWidth('state', 1400) > autoWidth('state', 1000));
+test('one fixed grid: every column but the name has one width, the name takes the rest; a hidden column drops its track', () => {
+  const all = gridTemplate(normalizeLayout(null)).split(' ');
+  assert.deepEqual(all, [`${FIXED.handle}px`, `${FIXED.select}px`, `${FIXED.ring}px`, `minmax(${FIXED.name}px,1fr)`, `${WIDTHS.size}px`, `${WIDTHS.speed}px`, `${WIDTHS.eta}px`, `${WIDTHS.state}px`, `${FIXED.actions}px`]);
+  assert.equal(FIXED.actions, 3 * 28 + 2 * 6, 'three 28 px action slots with 6 px between');
+  assert.equal(gridTemplate(normalizeLayout({ hidden: ['speed', 'eta'] })).split(' ').length, 7);
+  assert.equal(gridTemplate(normalizeLayout({ widths: { size: 300, speed: 5 } })).split(' ').slice(4, 6).join(' '), '300px 96px', 'a saved width is used (and clamped: 5 -> default only when invalid)');
+  assert.equal(gridTemplate(normalizeLayout({ widths: { size: 300 } })).split(' ')[3], 'minmax(160px,1fr)', 'the name keeps the leftover room');
+  assert.ok(minimumWidth(normalizeLayout({ hidden: ['size', 'speed', 'eta', 'state'] })) < minimumWidth(normalizeLayout(null)));
+});
+test('narrow space folds Remaining, then Speed, then Size into the line under the name, for every row at once; the saved choice is untouched', () => {
   const auto = normalizeLayout({ widths: {}, hidden: ['state'], focus: false });
   assert.deepEqual(effectiveLayout(auto, 1920).hidden, ['state']);
-  assert.deepEqual(effectiveLayout(auto, 700).hidden, ['state', 'eta', 'speed']);
-  assert.deepEqual(auto.hidden, ['state']); // the saved choice is untouched
+  assert.deepEqual(effectiveLayout(auto, 1000).hidden, ['state']);
+  const wide = normalizeLayout({ widths: { size: 400, speed: 200 }, hidden: [], focus: false });
+  assert.ok(minimumWidth(wide) > minimumWidth(normalizeLayout(null)), 'the user widths need more room');
+  assert.deepEqual(effectiveLayout(wide, 5000).hidden, [], 'plenty of room: every column at the user width');
+  assert.ok(effectiveLayout(wide, 1100).hidden.length > 0, 'less room: columns fold (their data moves under the name)');
+  assert.deepEqual(wide.widths, { size: 400, speed: 200 }, 'folding never touches the saved widths');
+  const folded = effectiveLayout(normalizeLayout(null), minimumWidth(normalizeLayout(null)) - 1);
+  assert.deepEqual(folded.hidden, ['eta'], 'Remaining goes first');
+  assert.deepEqual(effectiveLayout(normalizeLayout(null), 700).hidden, ['eta', 'speed', 'size']);
+  assert.ok(minimumWidth(effectiveLayout(normalizeLayout(null), 700)) <= 700, 'the narrowest app window (720 px) needs no sideways scroll');
+  assert.deepEqual(effectiveLayout(normalizeLayout(null), 360).hidden, ['eta', 'speed', 'size', 'state'], 'a 200 % zoom of the narrowest window keeps name, ring and actions');
+  assert.ok(minimumWidth(effectiveLayout(normalizeLayout(null), 340)) <= 340, 'the narrowest window at 200 % zoom (340 px list) needs no sideways scroll');
+  assert.deepEqual(auto.hidden, ['state']);
   assert.equal(isAuto(auto), true);
-  const manual = normalizeLayout({ widths: { size: 200 }, hidden: [], focus: false });
-  assert.equal(isAuto(manual), false); assert.equal(effectiveLayout(manual, 500), manual);
-  assert.notEqual(gridTemplate(auto, 1900), gridTemplate(auto, 1000));
-  assert.equal(gridTemplate(auto, undefined), gridTemplate(normalizeLayout({ ...auto, hidden: ['state'] })));
+  assert.equal(gridTemplate(auto), gridTemplate(effectiveLayout(auto, undefined)));
 });
 test('saved layout is validated, persisted, and never touches the scheduler', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hypernab-layout-'));

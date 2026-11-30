@@ -131,6 +131,7 @@
     const paintValue = () => {
       shown.replaceChildren();
       const option = list.find(o => o.value === current);
+      shown.title = option ? option.label : ''; // a long choice ends in an ellipsis: the whole text is the tooltip
       if (option) shown.append(content(option));
       else shown.append(el(doc, 'span', 'hd-label', placeholder));
     };

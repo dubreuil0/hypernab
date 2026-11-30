@@ -815,6 +815,8 @@ globalThis.HypernabText.addLanguage("de", {
   "e.name.sort-by-type": "Sortierung nach Typ",
   "e.add-1-max-links-at-once": "Fügen Sie 1–{max} Links auf einmal hinzu.",
   "app.bulk.open": "Mehrere Links hinzufügen",
+  "app.bulk.short": "Mehrere Links",
+  "app.col.resetWidths": "Spaltenbreiten zurücksetzen",
   "app.bulk.title": "Mehrere Links hinzufügen",
   "app.bulk.hint": "Fügen Sie die Links ein, einen pro Zeile (bis zu 100). Eine Datei wird wie ein Browser-Download behandelt; eine Seite geht in bester Qualität an die Medien-Engine. Links, die bereits in der Liste sind, werden übersprungen.",
   "app.bulk.placeholder": "Ein Link pro Zeile",

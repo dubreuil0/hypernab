@@ -64,6 +64,7 @@ const assets = new Map([
   ['/appearance.js', ['appearance.js', 'text/javascript; charset=utf-8']],
   ['/app.css', ['app.css', 'text/css; charset=utf-8']],
   ['/reorder.css', ['reorder.css', 'text/css; charset=utf-8']],
+  ['/rows.css', ['rows.css', 'text/css; charset=utf-8']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/advanced.js', ['advanced.js', 'text/javascript; charset=utf-8']],

@@ -66,7 +66,7 @@ async function run(name, launch) {
     if (!haveModel) return;
     await browser.navigate(tab, origin + '/'); await sleep(1500); await ev(FAKE); await sleep(3500);
     const text = id => ev(`document.getElementById('${id}')?.textContent.trim()`);
-    const state = id => ev(`(() => { const b = document.getElementById('${id}'); return { text: b.textContent.trim(), disabled: b.disabled, hidden: b.closest('[hidden]') !== null }; })()`);
+    const state = id => ev(`(() => { const b = document.getElementById('${id}'); return { text: b.getAttribute('aria-label'), label: b.querySelector('span').textContent.trim(), disabled: b.disabled, hidden: b.closest('[hidden]') !== null }; })()`); // text = the accessible name ("Pause all", "Pause (2)"); the visible word never changes
     const calls = () => ev(`JSON.stringify(window.__calls)`).then(JSON.parse);
     const reset = async () => { await act(`window.__calls = []; document.getElementById('deselect-all').click();`); await sleep(300); };
     const rows = () => ev(`document.querySelectorAll('#jobs .job').length`);
@@ -74,7 +74,7 @@ async function run(name, launch) {
     check(name, 'seven jobs are shown', (await rows()) === 7, String(await rows()));
     // ---------- no selection: every button is about everything
     const none = { pause: await state('act-pause'), resume: await state('act-resume'), cancel: await state('act-cancel'), clear: await state('act-clear') };
-    check(name, 'no selection: "Pause all", "Resume all", "Remove finished" are on, Cancel is dimmed', none.pause.text === 'Pause all' && !none.pause.disabled && none.resume.text === 'Resume all' && !none.resume.disabled && none.clear.text === 'Remove finished' && !none.clear.disabled && none.cancel.disabled, JSON.stringify(none));
+    check(name, 'no selection: "Pause all", "Resume all", "Remove finished" are on (words fixed: Pause, Resume, Remove), Cancel is dimmed', none.pause.label === 'Pause' && none.clear.label === 'Remove' && none.pause.text === 'Pause all' && !none.pause.disabled && none.resume.text === 'Resume all' && !none.resume.disabled && none.clear.text === 'Remove finished' && !none.clear.disabled && none.cancel.disabled, JSON.stringify(none));
     check(name, 'the figures sit beside the "Downloads" title (one row less)', await ev(`(() => { const head = document.querySelector('.queue-head'); return Boolean(head.querySelector('#stat-active') && head.querySelector('#stat-speed') && head.querySelector('#stat-complete')); })()`));
     check(name, 'the old three-button header and the second selection row are gone', await ev(`!document.getElementById('pause-all') && !document.getElementById('clear-queue') && !document.querySelector('.select-bar')`));
     await ev(`document.getElementById('act-pause').click()`); await sleep(500);
@@ -94,14 +94,14 @@ async function run(name, launch) {
     await ev(`document.getElementById('act-retry').click()`); await sleep(500);
     check(name, '"Retry failed" asks the engine to retry every failed download', JSON.stringify((await calls()).at(-1)) === JSON.stringify(['/api/queue/bulk', { action: 'retry', all: true }]), JSON.stringify((await calls()).at(-1)));
     await act(`document.querySelectorAll('#jobs .job input[type=checkbox]')[0].click();`); await sleep(300);
-    check(name, 'selecting only a running row hides "Retry failed" (nothing in the selection to retry)', (await state('act-retry')).hidden, JSON.stringify(await state('act-retry')));
+    check(name, 'selecting only a running row dims "Retry failed" but keeps it in its place (nothing in the selection to retry)', (await state('act-retry')).disabled && !(await state('act-retry')).hidden, JSON.stringify(await state('act-retry')));
     await reset();
     // ---------- no queue: "At the same time" sits in the header, a download added for later is a paused one (Resume starts it), Settings has a Schedule
     check(name, 'no queue row, no start/stop button, no named queues; "At the same time" is in the header', await ev(`(() => !document.querySelector('.queue-bar') && !document.getElementById('queue-toggle') && !document.getElementById('named-queue') && Boolean(document.querySelector('.queue-top #queue-limit-on') && document.querySelector('.queue-top #queue-limit-count') && !document.getElementById('queue-limit')))()`));
     const resumable = await ev(`[...document.querySelectorAll('#jobs [data-job-action$="-resume"]')].map(b => b.closest('.job').querySelector('.job-title').textContent)`);
     check(name, 'a paused row and the added-for-later row both offer Resume (no separate "Start now")', JSON.stringify(resumable) === '["File 3","File 6"]' && (await ev(`document.querySelectorAll('#jobs [data-job-action$="-start-now"]').length`)) === 0, JSON.stringify(resumable));
     await act(`document.querySelectorAll('#jobs .job input[type=checkbox]')[5].click();`); await sleep(300);
-    check(name, 'selecting only the added-for-later row: "Resume (1)" is on', (await text('act-resume-label')) === 'Resume (1)' && !(await state('act-resume')).disabled, await text('act-resume-label'));
+    check(name, 'selecting only the added-for-later row: "Resume (1)" is on', (await state('act-resume')).text === 'Resume (1)' && (await text('act-resume-label')) === 'Resume' && !(await state('act-resume')).disabled, (await state('act-resume')).text);
     await ev(`document.getElementById('act-resume').click()`); await sleep(500);
     check(name, 'Resume on it asks the engine to resume exactly that download', (await calls()).at(-1)?.[1]?.ids?.length === 1 && (await calls()).at(-1)?.[1]?.action === 'resume', JSON.stringify((await calls()).at(-1)));
     await reset();
@@ -109,11 +109,11 @@ async function run(name, launch) {
     check(name, 'Settings has "Schedule" (time + finish action) and no queue targets', await ev(`(() => Boolean(document.getElementById('s-schedule') && document.getElementById('schedule-at') && document.getElementById('power-action')) && !document.getElementById('new-queue') && !document.getElementById('new-queue-name') && !document.querySelector('a[href="#s-queue"]'))()`));
     await ev(`document.getElementById('close-settings').click()`); await sleep(300);
     // ---------- one row on a wide window: the select box, the buttons and the search sit on one line
-    const geo = await ev(`(() => { const y = id => Math.round(document.getElementById(id).getBoundingClientRect().y); return { select: y('select-all'), pause: y('act-pause'), search: y('list-search'), width: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
-    check(name, 'select box, action buttons and search are on one line and the page does not scroll sideways', Math.abs(geo.select - geo.pause) < 14 && Math.abs(geo.pause - geo.search) < 18 && geo.width <= 1, JSON.stringify(geo));
+    const geo = await ev(`(() => { const y = id => Math.round(document.getElementById(id).getBoundingClientRect().y); return { select: y('select-all'), pause: y('act-pause'), search: y('list-search'), sort: y('sort-direction'), width: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+    check(name, 'select box and action buttons are on one line, search and sort on another, and the page does not scroll sideways', Math.abs(geo.select - geo.pause) < 14 && Math.abs(geo.search - geo.sort) < 14 && geo.width <= 1, JSON.stringify(geo));
     // ---------- a selection: the buttons are about the selection, with its counts
     await act(`document.querySelectorAll('#jobs .job input[type=checkbox]')[0].click(); document.querySelectorAll('#jobs .job input[type=checkbox]')[3].click();`); await sleep(400);
-    const sel = { pause: await text('act-pause-label'), resume: await state('act-resume'), cancel: await text('act-cancel-label'), clear: await text('act-clear-label'), count: await text('selected-count') };
+    const sel = { pause: (await state('act-pause')).text, resume: await state('act-resume'), cancel: (await state('act-cancel')).text, clear: (await state('act-clear')).text, count: await text('selected-count') };
     check(name, 'two selected (running + completed): "Pause (1)", Resume dimmed, "Cancel (1)…", "Remove (1)"', sel.pause === 'Pause (1)' && sel.resume.disabled && sel.cancel === 'Cancel (1)…' && sel.clear === 'Remove (1)' && /2 selected/.test(sel.count), JSON.stringify(sel));
     await ev(`document.getElementById('act-pause').click()`); await sleep(500);
     check(name, 'Pause acts on the selection only', JSON.stringify((await calls()).at(-1)) === JSON.stringify(['/api/queue/bulk', { action: 'pause', ids: ['00000000-0000-4000-8000-000000000001'] }]) || (await calls()).at(-1)?.[1]?.ids?.length === 2, JSON.stringify(await calls()));
@@ -157,11 +157,11 @@ async function run(name, launch) {
     await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }))`); await sleep(300);
     check(name, 'Ctrl+A selects everything shown', (await text('selected-count')) === '7 selected', await text('selected-count'));
     await reset();
-    // ---------- narrow window: buttons keep only their icons (their names stay as tooltips) and nothing scrolls sideways
+    // ---------- narrow window: the toolbar wraps (words stay) and nothing scrolls sideways
     if (browser.viewport) {
       await browser.viewport(tab, 640, 800); await sleep(600);
       const narrow = await ev(`(() => ({ label: getComputedStyle(document.querySelector('#act-pause span')).display, title: document.getElementById('act-pause').title, width: document.documentElement.scrollWidth - document.documentElement.clientWidth }))()`);
-      check(name, 'at 640px the action buttons are icon-only with a tooltip and the page does not scroll sideways', narrow.label === 'none' && narrow.title.length > 0 && narrow.width <= 1, JSON.stringify(narrow));
+      check(name, 'at 640px the action buttons keep their words (and a tooltip) and the page does not scroll sideways', narrow.label !== 'none' && narrow.title.length > 0 && narrow.width <= 1, JSON.stringify(narrow));
       await browser.viewport(tab, 1280, 800); await sleep(400);
     }
     await browser.screenshot(tab, path.join(shots, `${name}-list-bar.png`));

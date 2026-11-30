@@ -137,7 +137,7 @@ async function scenario(label, extra = [], { affinity = null, downloads = true }
     await view.evaluate('location.reload(), true'); await wait(4000);
     await app.call(`/api/jobs/${seed.id}/cancel`, {}).catch(() => {});
     view.socket.close();
-    if (downloads) {
+    if (downloads && !process.env.PERF_LIST_ONLY) {
       const fresh = await app.renderer(); await fresh.call('Emulation.setFocusEmulationEnabled', { enabled: true }); fresh.socket.close();
       const one = await app.call('/api/jobs', { url: BIG, engine: 'direct', start: 'now', quality: 'best' });
       await wait(5000); out.downloadOneWindow = await downloading(app, [one.id], 'one big file, window open');

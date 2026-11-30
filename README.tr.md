@@ -4,7 +4,7 @@
 
 **Hypernab, web sayfalarındaki videoları yakalayıp indiren ücretsiz bir Windows uygulaması ve tarayıcı eklentisidir.** Dosyaların bilgisayarında kalır: hesap yok, bulut yok, izleme yok.
 
-**Sürüm:** uygulama 0.22.7 · eklenti 0.12.4 · Windows 10/11 (x64)
+**Sürüm:** uygulama 0.22.8 · eklenti 0.12.4 · Windows 10/11 (x64)
 
 ## Ne yapar?
 

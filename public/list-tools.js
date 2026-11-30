@@ -1,16 +1,24 @@
 // Pure helpers for the download list: search, visual sort and column layout. None of them touch real queue order.
 import { T, LOCALE } from './t.js';
 export const COLUMNS = [
-  { id: 'name', label: T('app.col.name'), min: 110, auto: 360, hideable: false },
-  { id: 'size', label: T('app.col.progress'), min: 90, auto: 160, hideable: true },
-  { id: 'speed', label: T('app.col.speed'), min: 64, auto: 90, hideable: true },
-  { id: 'eta', label: T('app.col.remaining'), min: 64, auto: 100, hideable: true },
-  { id: 'state', label: T('app.col.status'), min: 80, auto: 130, hideable: true }
+  { id: 'name', label: T('app.col.name'), min: 110, max: 1600, auto: 360, hideable: false },
+  { id: 'size', label: T('app.col.progress'), min: 200, max: 480, auto: 160, hideable: true },
+  { id: 'speed', label: T('app.col.speed'), min: 70, max: 220, auto: 90, hideable: true },
+  { id: 'eta', label: T('app.col.remaining'), min: 70, max: 220, auto: 100, hideable: true },
+  { id: 'state', label: T('app.col.status'), min: 128, max: 260, auto: 130, hideable: true }
 ];
-export const FIXED = { handle: 24, select: 24, actions: 152 }, GAP = 6, PAD = 16;
-// Dense layout: the grip column is narrow (the grip shows on hover) and the size column also holds a thin bar and the percentage.
-const dense = () => globalThis.document?.documentElement?.dataset?.appearance === 'dense';
-const handleWidth = () => dense() ? 14 : FIXED.handle;
+// Fixed slots (px): grip, tick, status ring, the three action slots. Header and every row share ONE grid template, so a column starts at the
+// same x in every row and in every state. The name takes what is left (it shrinks first); the other columns have the width the user dragged
+// them to, or their default. Dense and Compact (one-line rows) have a 28 px ring box, Normal 36 px.
+export const FIXED = { handle: 28, select: 28, ring: 36, ringSmall: 28, actions: 96, name: 160, nameNarrow: 80 }, GAP = 8, PAD = 24; // PAD: the row's 12 px on both sides
+export const WIDTHS = { size: 320, speed: 96, eta: 96, state: 144 };
+const ringWidth = () => { const look = globalThis.document?.documentElement?.dataset?.appearance; return look === 'dense' || look === 'compact' ? FIXED.ringSmall : FIXED.ring; };
+// The status badge column never gets narrower than the longest ordinary status of the language (measured by the window, see app.js).
+let statusMin = 0;
+export const setStatusMin = px => { statusMin = Number.isFinite(px) ? Math.round(px) : 0; };
+export const columnMin = id => Math.max(COLUMNS.find(c => c.id === id).min, id === 'state' ? statusMin : 0);
+export const clampWidth = (id, width) => Math.max(columnMin(id), Math.min(COLUMNS.find(c => c.id === id).max, Math.round(width)));
+export const columnWidth = (layout, id) => clampWidth(id, layout.widths?.[id] ?? WIDTHS[id]);
 export const DEFAULT_LAYOUT = Object.freeze({ widths: {}, hidden: [], focus: false });
 export const sortLabels = { queue: T('app.sort.queue'), name: T('app.col.name'), size: T('app.col.size'), status: T('app.col.status'), date: T('app.col.added') };
 
@@ -53,44 +61,27 @@ export function normalizeLayout(value) {
 }
 export const sameLayout = (a, b) => JSON.stringify(normalizeLayout(a)) === JSON.stringify(normalizeLayout(b));
 
-export const clampWidth = (id, width) => Math.max(COLUMNS.find(c => c.id === id).min, Math.min(1600, Math.round(width)));
 export const visibleColumns = layout => COLUMNS.filter(c => !layout.hidden.includes(c.id));
 export const isAuto = layout => !Object.keys(layout.widths).length;
-// Automatic widths grow smoothly with the list width (900px -> narrowest, 1900px+ -> widest); Name takes the rest.
-const RANGE = { size: [150, 220], denseSize: [200, 270], speed: [80, 120], eta: [90, 130], state: [120, 170] };
-export function autoWidth(id, listWidth) {
-  const range = id === 'size' && dense() ? RANGE.denseSize : RANGE[id]; if (!range) return undefined;
-  if (!Number.isFinite(listWidth) || listWidth <= 0) return COLUMNS.find(c => c.id === id).auto;
-  const t = Math.max(0, Math.min(1, (listWidth - 900) / 1000));
-  return Math.round(range[0] + (range[1] - range[0]) * t);
+// With every other column folded away (a very narrow window or a big zoom) the name may shrink to 80 px (its tooltip has the whole name);
+// otherwise it keeps 160.
+const nameMin = layout => ['size', 'speed', 'eta', 'state'].every(id => layout.hidden.includes(id)) ? FIXED.nameNarrow : FIXED.name;
+export function minimumWidth(layout) {
+  const columns = visibleColumns(layout);
+  const sum = FIXED.handle + FIXED.select + ringWidth() + FIXED.actions + columns.reduce((n, c) => n + (c.id === 'name' ? nameMin(layout) : columnWidth(layout, c.id)), 0);
+  return sum + GAP * (columns.length + 3) + PAD;
 }
-// Not enough room: hide Kalan first, then Hız, for now only. The saved choice is never touched.
+// Not enough room: the name shrinks first; only then Remaining, Speed, Size, Status fold into the line under the name — for every row at once
+// (it depends on the list width, never on a row; nothing is dropped, and the columns come back at the user's widths when the window grows).
 export function effectiveLayout(layout, listWidth) {
-  if (!isAuto(layout) || !Number.isFinite(listWidth) || listWidth <= 0) return layout;
+  if (!Number.isFinite(listWidth) || listWidth <= 0) return layout;
   const hidden = [...layout.hidden];
-  const need = () => handleWidth() + FIXED.select + FIXED.actions + 280 + PAD + visibleColumns({ ...layout, hidden }).filter(c => c.id !== 'name').reduce((n, c) => n + autoWidth(c.id, listWidth) + GAP, 0);
-  for (const id of dense() ? ['eta', 'speed', 'size'] : ['eta', 'speed']) if (need() > listWidth && !hidden.includes(id)) hidden.push(id);
+  for (const id of ['eta', 'speed', 'size', 'state']) if (minimumWidth({ ...layout, hidden }) > listWidth && !hidden.includes(id)) hidden.push(id);
   return { ...layout, hidden };
 }
-// Name keeps the leftover space (minmax(.., 1fr)); the others take their saved width, or a sensible default.
-export function gridTemplate(layout, listWidth) {
-  const parts = [`${handleWidth()}px`, `${FIXED.select}px`];
-  const manual = layout.widths.name !== undefined; // a chosen Name width is exact; the spare room then goes after the last column
-  for (const column of visibleColumns(layout)) {
-    const width = layout.widths[column.id];
-    if (column.id === 'name' && !manual) parts.push(`minmax(${column.min}px,1fr)`);
-    else parts.push(`${width ?? autoWidth(column.id, listWidth) ?? column.auto}px`);
-  }
-  parts.push(manual ? `minmax(${FIXED.actions}px,1fr)` : `${FIXED.actions}px`);
+export function gridTemplate(layout) {
+  const parts = [`${FIXED.handle}px`, `${FIXED.select}px`, `${ringWidth()}px`];
+  for (const column of visibleColumns(layout)) parts.push(column.id === 'name' ? `minmax(${nameMin(layout)}px,1fr)` : `${columnWidth(layout, column.id)}px`);
+  parts.push(`${FIXED.actions}px`);
   return parts.join(' ');
-}
-export function minimumWidth(layout, listWidth) {
-  const columns = visibleColumns(layout);
-  const sum = handleWidth() + FIXED.select + FIXED.actions + columns.reduce((n, c) => n + (layout.widths[c.id] ?? (c.id === 'name' ? c.min : autoWidth(c.id, listWidth) ?? c.auto)), 0);
-  return sum + GAP * (columns.length + 2) + PAD;
-}
-// Width that makes the column's longest sample fit, bounded so one huge name cannot take the whole list.
-export function fitWidth(id, samples) {
-  const column = COLUMNS.find(c => c.id === id), longest = Math.max(0, ...samples);
-  return clampWidth(id, Math.min(longest + 12, id === 'name' ? 700 : 320));
 }

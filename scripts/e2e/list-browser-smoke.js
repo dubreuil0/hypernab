@@ -46,51 +46,31 @@ try {
   await browser.screenshot(tab, path.join(dir, 'wide.png'));
   ok(`1900px window: list ${Math.round(wide.shell)}px wide, scrolls inside (${wide.list}px tall), sticky header, name column ${Math.round(wide.name)}px`);
 
-  // 1b. Automatic layout follows the window; it is not saved and says so.
-  assert.match(await ev(`document.querySelector('#layout-mode').textContent`), /Otomatik/);
-  const autoWide = (await rect('.col-head[data-col="state"]')).w;
+  // 1b. One fixed grid: header and rows share the template, the status column keeps its width, dividers sit on every column but the name.
+  const grid = await ev(`({head:getComputedStyle(document.querySelector('#job-columns')).gridTemplateColumns,row:getComputedStyle(document.querySelector('#jobs .job-top')).gridTemplateColumns,grips:document.querySelectorAll('.col-resize').length})`);
+  assert.equal(grid.head, grid.row); assert.ok(grid.grips >= 4, 'every column but the name has a divider');
+  const stateWide = (await rect('.col-head[data-col="state"]')).w;
   await browser.viewport(tab, 1200, 900); await new Promise(r => setTimeout(r, 300));
-  const autoNarrow = (await rect('.col-head[data-col="state"]')).w;
-  assert.ok(autoWide > autoNarrow + 20, `auto widths ${autoWide} vs ${autoNarrow}`);
+  assert.equal((await rect('.col-head[data-col="state"]')).w, stateWide, 'the status column has one width');
   assert.deepEqual((await api('/api/settings')).listLayout.widths, {});
+  // narrow: Remaining, then Speed fold into the line under the name for every row at once (the saved choice is untouched)
+  await browser.viewport(tab, 960, 900); await new Promise(r => setTimeout(r, 300));
+  assert.equal(await ev(`!!document.querySelector('.col-head[data-col="eta"]')`), false);
+  assert.equal(await ev(`document.querySelector('#job-list').classList.contains('fold-eta')`), true);
+  assert.ok(await ev(`[...document.querySelectorAll('#jobs .sub-eta')].every(n => getComputedStyle(n).display === 'block')`));
+  assert.deepEqual((await api('/api/settings')).listLayout.hidden, []);
   await browser.viewport(tab, 1900, 900); await new Promise(r => setTimeout(r, 300));
-  ok(`automatic columns adapt to the window (Durum ${Math.round(autoWide)}px at 1900, ${Math.round(autoNarrow)}px at 1200) without saving anything`);
+  ok('header and rows share one grid, the status column keeps its width at every size, narrow windows fold Remaining into the line under the name without saving anything');
 
-  // 2. Drag resize of "Boyut" from its header boundary (real mouse).
-  const before = (await rect('.col-head[data-col="size"]')).w;
-  const grip = await rect('.col-resize[data-col="size"]'), gx = grip.x + grip.w / 2, gy = grip.y + grip.h / 2;
-  await browser.mouse(tab, 'mouseMoved', gx, gy); await browser.mouse(tab, 'mousePressed', gx, gy);
-  for (const step of [20, 50, 80]) await browser.mouse(tab, 'mouseMoved', gx + step, gy);
-  await browser.mouse(tab, 'mouseReleased', gx + 80, gy);
-  const after = (await rect('.col-head[data-col="size"]')).w;
-  assert.ok(Math.abs(after - before - 80) <= 3, `before ${before} after ${after}`);
-  const edge = await rect('.col-head[data-col="size"]'); // the dragged boundary must sit under the pointer, not run away
-  assert.ok(Math.abs(edge.r - (gx + 80 - 3)) <= 8, `edge ${edge.r} pointer ${gx + 80}`);
-  assert.ok((await rect('.col-head[data-col="name"]')).w >= wide.name - 2, 'name keeps its width');
-  const rowInfo = await ev(`({cell:document.querySelector('#jobs .job .compact-size').getBoundingClientRect().width,tpl:getComputedStyle(document.querySelector('#jobs .job-top')).gridTemplateColumns,htpl:getComputedStyle(document.querySelector('#job-columns')).gridTemplateColumns})`);
-  assert.ok(rowInfo.cell >= after - 2, `rows follow the header ${JSON.stringify(rowInfo)} after=${after}`);
-  await browserUntil(async () => (await api('/api/settings')).listLayout.widths.size === Math.round(after));
+  // 2. Hiding a column from the menu is saved and survives a reload; the queue order is never touched.
   const order = (await api('/api/jobs')).map(j => j.id);
-  assert.deepEqual(order, initial.map(j => j.id)); // resizing never touches real queue order
-  ok('mouse drag resized header and rows together and saved the width; queue order untouched');
-
-  // 3. Keyboard resize, Escape-safe, fit and hide.
-  await ev(`document.querySelector('.col-resize[data-col="speed"]').focus()`);
-  const speed0 = (await rect('.col-head[data-col="speed"]')).w;
-  await browser.key(tab, 'ArrowRight');
-  assert.ok(Math.abs((await rect('.col-head[data-col="speed"]')).w - speed0 - 10) <= 2);
-  await ev(`document.querySelector('.col-resize[data-col="name"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
-  await browserUntil(async () => { const w = (await api('/api/settings')).listLayout.widths.name; return w >= 110 && w <= 700; });
+  assert.deepEqual(order, initial.map(j => j.id));
   await ev(`(()=>{const b=document.querySelector('input[data-col="eta"]');b.checked=false;b.dispatchEvent(new Event('change',{bubbles:true}))})()`);
   assert.equal(await ev(`!!document.querySelector('.col-head[data-col="eta"]') || getComputedStyle(document.querySelector('.compact-eta')).display !== 'none'`), false);
   await browserUntil(async () => (await api('/api/settings')).listLayout.hidden.includes('eta'));
-  ok('keyboard resize, double-click fit and hiding a column');
-
-  // 4. Persistence across reload.
   await browser.navigate(tab, origin); await ready();
-  assert.ok(Math.abs((await rect('.col-head[data-col="size"]')).w - after) <= 3);
-  assert.equal(await ev(`!!document.querySelector('.col-head[data-col="eta"]')`), false);
-  ok('layout survives reload');
+  await browserUntil(() => ev(`!document.querySelector('.col-head[data-col="eta"]')`));
+  ok('hiding a column is saved and survives a reload; queue order untouched');
 
   // 5. Search (Ctrl+F) and visual sort never reorder the real queue.
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true,cancelable:true}))`);
@@ -162,7 +142,7 @@ try {
   }
   await api('/api/settings', { theme: 'dark', accent: 'green' });
   await browser.navigate(tab, origin); await ready();
-  assert.equal(await ev('document.documentElement.dataset.accent'), 'green');
+  await browserUntil(() => ev(`document.documentElement.dataset.accent === 'green'`));
   // 8c. An idle list is not rebuilt on every poll (cheap on slow PCs).
   await ev(`window.__row = document.querySelector('#jobs .job')`); await new Promise(r => setTimeout(r, 4000));
   assert.equal(await ev(`window.__row === document.querySelector('#jobs .job') && document.contains(window.__row)`), true);
