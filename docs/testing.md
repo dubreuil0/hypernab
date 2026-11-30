@@ -27,6 +27,7 @@ Prepare once per machine (and again when the temp folder is cleaned): `npm run t
 |---|---|
 | anything in `desktop/` or before a release | `npm run dist` then `node scripts/e2e/desktop-smoke.js`: 19 OK lines and a NOTE that the Start-menu shortcut was put back.<br>Known flaky step: the tray-panel double-click. The main process sometimes stops answering for 15 s (`Runtime.evaluate timeout ... tray.html`). On 28 Nov 2026 this happened in 3 of 9 runs with unchanged desktop code. Rerun it; it is not a reason to ship a change. The cause is not investigated; see the hardware-acceleration row in `decisions.md`. |
 | page capture / panel | `node scripts/e2e/float-e2e.js`, `capture-e2e.js`, `overlay-real-browser.js` |
+| the owner's flow timings (pill, list, CPU) | `node scripts/perf/capture-timing.js --browser chrome --urls <file>` (see scripts/README.md) |
 | which video gets the button (previews, re-targeting, the 3 s wait, iframes) | `node scripts/e2e/target-e2e.js` (real extension, synthetic page, VP8 clips made with `tools/ffmpeg.exe` into a temp folder; no app needed). Unit side: `pick.test.js`, `content-target.test.js` |
 | button / menu look (before-after screenshots, 100/125/150% scale, zoomed crops) | `node scripts/e2e/ext-shots.js --root <repo or worktree> --tag old|new --out <folder>` (Chrome; saves PNGs only) |
 | link menu | `node scripts/e2e/link-e2e.js` |

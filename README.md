@@ -4,7 +4,7 @@
 
 **Hypernab is a free Windows app and browser extension that catches videos on web pages and downloads them.** Your files stay on your PC: no account, no cloud, no tracking.
 
-**Version:** app 0.22.6 · extension 0.12.3 · Windows 10/11 (x64)
+**Version:** app 0.22.7 · extension 0.12.4 · Windows 10/11 (x64)
 
 ## What it does
 

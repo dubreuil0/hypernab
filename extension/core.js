@@ -244,5 +244,7 @@
     const site = tracks.find(track => track.default);
     return site ? { id: site.id, why: 'site-default' } : { id: tracks[0].id, why: 'first' };
   }
-  globalThis.Hypernab = { pickSound, API, subtitlePayload, gatherSubtitles, httpUrl, mediaKind, isFileKind, fileRank, segmentLike, fileSources, streamSources, rangeLimited, sourceFor, groupEntries, bytes, duration, size, sessionCookies, optionIdentity, transientError, reselect, Client };
+  // The address of a page without its #hash: what "another page" means for a single-page site (the hash alone does not change the video).
+  const pageAddress = value => { const url = httpUrl(value); if (!url) return ''; url.hash = ''; return url.href; };
+  globalThis.Hypernab = { pageAddress, pickSound, API, subtitlePayload, gatherSubtitles, httpUrl, mediaKind, isFileKind, fileRank, segmentLike, fileSources, streamSources, rangeLimited, sourceFor, groupEntries, bytes, duration, size, sessionCookies, optionIdentity, transientError, reselect, Client };
 })();

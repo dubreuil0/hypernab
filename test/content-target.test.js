@@ -29,18 +29,18 @@ const fire = (item, type) => { for (const fn of item.listeners[type] || []) fn({
 
 function setup({ child = false, videos = [] } = {}) {
   let clock = 1000, observer = null, nextId = 1;
-  const intervals = new Map(), timeouts = [], hosts = [], posted = [], windowEvents = {}, list = [...videos], frames = [];
+  const intervals = new Map(), delays = [], sentMessages = [], timeouts = [], hosts = [], posted = [], windowEvents = {}, list = [...videos], frames = [];
   const body = new Element('body'); const append = body.append.bind(body); body.append = (...items) => { hosts.push(...items); append(...items); };
   const page = { location: { href: 'https://example.org/watch?v=1' }, innerWidth: 1280, innerHeight: 800, addEventListener(type, fn) { (windowEvents[type] ||= []).push(fn); }, removeEventListener() {} };
   page.self = page; page.top = child ? { elsewhere: true } : page; page.parent = { postMessage(message) { posted.push(message); } };
   const document = { title: 'Video', body, documentElement: {}, querySelectorAll: selector => selector === 'video' ? list : selector === 'iframe' ? frames : [], createElement: tag => new Element(tag), createElementNS: (_ns, tag) => new Element(tag) };
-  const browser = { runtime: { onMessage: { addListener() {} }, async sendMessage(message) { return message.action === 'inspect' ? { ok: true, title: 'Film', options: [{ id: '720', label: '720p', size: '~10 MB' }] } : { ok: true }; } } };
+  const browser = { runtime: { onMessage: { addListener() {} }, async sendMessage(message) { sentMessages.push(message); return message.action === 'inspect' ? { ok: true, title: 'Film', options: [{ id: '720', label: '720p', size: '~10 MB' }] } : { ok: true }; } } };
   const context = vm.createContext({ document, window: page, browser, crypto: { randomUUID: () => '11111111-1111-4111-8111-111111111111' }, Date: { now: () => clock },
-    MutationObserver: class { constructor(fn) { observer = fn; } observe() {} }, setInterval(fn) { intervals.set(nextId, fn); return nextId++; }, clearInterval(id) { intervals.delete(id); },
+    MutationObserver: class { constructor(fn) { observer = fn; } observe() {} }, setInterval(fn, ms) { delays.push(ms); intervals.set(nextId, fn); return nextId++; }, clearInterval(id) { intervals.delete(id); },
     setTimeout(fn) { timeouts.push(fn); }, clearTimeout() {} });
   runContentScripts(context);
   const app = {
-    page, hosts, posted, list, frames, windowEvents,
+    page, hosts, posted, list, frames, windowEvents, delays, sentMessages,
     live: () => hosts.filter(host => !host.removed),
     bar: host => host.shadow.children[0],
     // time passes: every timer of the page runs once per 400 ms
@@ -194,4 +194,36 @@ test('top page: the visitor\'s X on a frame\'s button holds for the address; the
   send(f, { ...box(20, 20, 640, 360), target: 2, preview: false }); assert.equal(app.live().length, 0);
   app.page.location.href = 'https://example.org/other'; send(f, { ...box(20, 20, 640, 360), target: 3, preview: false });
   assert.equal(app.live().length, 1);
+});
+
+// A page that shifts its layout right after playback starts (a player widening by ~40 px) moved the video while the button was
+// still at its old spot: a click aimed at the button landed on the page and the panel never opened (the "random stall").
+test('the button follows its video closely, and never slides away while the pointer is on it', () => {
+  const main = video(), app = setup({ videos: [main] }), [host] = app.live();
+  assert.ok(app.delays.some(ms => ms <= 150), `the button re-reads its video's place every ${app.delays.join('/')} ms; it must catch a layout shift within about a frame or two`);
+  const before = spot(app, host);
+  main.rect.width += 43; app.tick(400);
+  assert.notEqual(spot(app, host), before, 'pointer not on it: it follows the video');
+  app.hover(host, true); const under = spot(app, host);
+  main.rect.width += 43; app.tick(800);
+  assert.equal(spot(app, host), under, 'pointer on it: it stays put, so the click lands');
+  app.hover(host, false); app.tick(400);
+  assert.notEqual(spot(app, host), under, 'pointer gone: it catches up with the video');
+});
+test('new media in the player reports a restart (changed source, or a clearly different length); same source, small jitter and previews do not', () => {
+  const main = video({ currentSrc: 'blob:https://example.org/one', duration: 600 }), app = setup({ videos: [main] });
+  const restarts = () => app.sentMessages.filter(message => message.restart === true).length;
+  fire(main, 'loadstart'); assert.equal(restarts(), 0, 'the same source loading again is no new video');
+  main.duration = 603; fire(main, 'durationchange'); assert.equal(restarts(), 0, 'a few seconds of difference is jitter');
+  main.currentSrc = 'blob:https://example.org/two'; fire(main, 'loadstart'); assert.equal(restarts(), 1, 'another source: the page switched videos');
+  main.duration = 90; fire(main, 'durationchange'); assert.equal(restarts() >= 1, true);
+  const side = preview({ currentSrc: 'https://example.org/a.webm' }), second = setup({ videos: [side] });
+  side.currentSrc = 'https://example.org/b.webm'; fire(side, 'loadstart');
+  assert.equal(second.sentMessages.filter(message => message.restart === true).length, 0, 'a looping preview changing its clip is not a switch');
+});
+test('while the pointer is on the button, its words changing width (a language arriving) keep its right edge where it was', () => {
+  const main = video(), app = setup({ videos: [main] }), [host] = app.live(), bar = app.bar(host);
+  app.hover(host, true); const edge = parseFloat(bar.style.left) + bar.offsetWidth;
+  bar.offsetWidth = 90; app.tick(400);
+  assert.equal(parseFloat(bar.style.left) + bar.offsetWidth, edge, 'right edge unchanged');
 });

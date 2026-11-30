@@ -4,7 +4,7 @@
 
 1. Windows 10/11 x64, Node.js 22.13+ (the installer bundles the Node you build with), Git.
 2. `npm install`
-3. Media tools into `tools/` (not in git): `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup\install-ytdlp.ps1` and `...\install-ffmpeg.ps1`, then `npm run verify-tools`.
+3. Media tools into `tools/` (not in git; yt-dlp is the official one-folder build in `tools\yt-dlp\`): `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup\install-ytdlp.ps1` and `...\install-ffmpeg.ps1`, then `npm run verify-tools`.
 4. For real-browser tests: `npm run test:browsers:prepare` (downloads Chrome for Testing, Firefox and geckodriver into `%LOCALAPPDATA%\Temp\opencode\hypernab-browser-tools`; run it again if that temp folder was cleaned).
 5. Privacy terms: the privacy check refuses to run without a local `.privacy-terms` file in the repository root (git-ignored, never published). One case-insensitive regular expression per line, `#` for comments: real names, personal e-mail ids, private site names. Keep the terms of every previous maintainer in it as well, so their names can never slip into a release. Then `node scripts/release/privacy-check.js --install-hook` installs the git pre-push gate. The check also flags the current Windows user name automatically.
 

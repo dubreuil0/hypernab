@@ -14,12 +14,12 @@ Nothing is published without the owner's approval. Show the verification results
    npm run dist                          # dist\Hypernab-Setup-<v>.exe, .blockmap, latest.yml
    node scripts/e2e/desktop-smoke.js     # all OK
    ```
-   Plus the real-browser checks that match the change (see `testing.md`).
+   Plus the real-browser checks that match the change (see `testing.md`). The shipped yt-dlp version is chosen deliberately (currently 2026.08.19); a yt-dlp update is measured with `scripts/perf/capture-timing.js` before it ships (newer versions can be slower).
 4. Privacy gate (stops on any finding; matched text is never printed):
    ```powershell
    node scripts/release/privacy-check.js --repo --package --history --text "<release notes>"
    ```
-   `--package` unpacks the installer's `app.asar` and scans the engine folder; `--history` scans every commit.
+   `--package` unpacks the installer's `app.asar` and scans the engine folder; `--history` scans every commit. The yt-dlp folder (`engine/tools/yt-dlp/`, copied unchanged from the SHA-256-verified official archive) is checked only for this PC's user name and secret keys: its licence texts and metadata hold other people's addresses and site names by nature.
 5. Commit only the changed files (by name), push, and **check that `origin/main` equals `HEAD`** (a failed push would make the tag point at an old commit).
 6. Publish with the notes in a file (English section, then Turkish):
    ```powershell

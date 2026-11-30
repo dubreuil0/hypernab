@@ -9,6 +9,7 @@ build/
 dist/
 # Program dosyalari (kurulum paketiyle gelir, depoya konmaz)
 tools/*.exe
+tools/yt-dlp/
 tools/*.zip
 # Gizli ve gecici dosyalar
 *.log

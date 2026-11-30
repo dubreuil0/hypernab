@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baseExtractorArgs, mediaHeaders, formatSelector, summarizeMedia, cleanMediaError } from '../src/media.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { baseExtractorArgs, mediaHeaders, formatSelector, summarizeMedia, cleanMediaError, ytDlpPath } from '../src/media.js';
+
+test('yt-dlp: tools/yt-dlp/yt-dlp.exe (klasör sürümü) tercih edilir, yoksa tek dosyalı tools/yt-dlp.exe', t => {
+  const root = fs.mkdtempSync(path.join(process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Temp', 'opencode') : os.tmpdir(), 'ytdlp-path-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.equal(ytDlpPath(root), path.join(root, 'yt-dlp.exe'), 'nothing installed: the one-file path (capability check then says missing)');
+  fs.writeFileSync(path.join(root, 'yt-dlp.exe'), 'one-file');
+  assert.equal(ytDlpPath(root), path.join(root, 'yt-dlp.exe'));
+  fs.mkdirSync(path.join(root, 'yt-dlp'));
+  assert.equal(ytDlpPath(root), path.join(root, 'yt-dlp.exe'), 'a folder without the exe is not a build');
+  fs.writeFileSync(path.join(root, 'yt-dlp', 'yt-dlp.exe'), 'folder');
+  assert.equal(ytDlpPath(root), path.join(root, 'yt-dlp', 'yt-dlp.exe'));
+});
 
 test('yt-dlp kurulu Node.js’i açıkça kullanır, uzaktan kod indirmeye izin vermez', () => {
   const args = baseExtractorArgs('C:/not-installed');

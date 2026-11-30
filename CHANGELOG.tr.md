@@ -4,6 +4,11 @@
 
 Yayımlanan tüm sürümler, en yeni en üstte. Her sürüm kendi sürüm sayfasına bağlanır. “Eklenti” tarayıcı eklentisidir; ayrı sürümlenir ve Chrome Web Store ile Firefox Eklentileri üzerinden güncellenir.
 
+## [0.22.7](https://github.com/dubreuil0/hypernab/releases/tag/v0.22.7) · 2026-11-30 · eklenti 0.12.4
+- Eklenti penceresindeki kalite listesi daha hızlı geliyor (büyük bir video sitesindeki denememizde yaklaşık iki kat), uygulama bir videoya bakarken daha az işlemci kullanıyor.
+- Videonun üstündeki İndir düğmesi ilk tıklamada her zaman açılıyor.
+- Bir site sayfayı yenilemeden başka videoya geçtiğinde önceki video artık önerilmiyor.
+
 ## [0.22.6](https://github.com/dubreuil0/hypernab/releases/tag/v0.22.6) · 2026-11-29 · eklenti 0.12.3
 - Eklenti küçük önizleme yerine ana videoyu seçiyor ve İndir düğmesi artık kaybolmuyor.
 - Daha sade İndir düğmesi ve menüsü: her kalite için bir satır.

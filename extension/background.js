@@ -41,8 +41,13 @@ function capture(details, contentType = '') {
   writes = writes.then(async () => {
     if (generation !== (generations.get(details.tabId) || 0)) return;
     const key = `tab:${details.tabId}`;
-    const stored = await browserApi.storage.session.get([key, `context:${details.tabId}`]);
+    const stored = await browserApi.storage.session.get([key, `context:${details.tabId}`, `nav:${details.tabId}`]);
     const entries = stored[key] || [];
+    // The tab's address when this was captured: a single-page site switches videos without reloading, and the candidates of the
+    // previous video must not be offered for the next one (float.js candidates()). The tab record is kept by the tab listener below;
+    // without one (the worker was restarted) the tab itself is asked.
+    let address = stored[`nav:${details.tabId}`]?.address || '';
+    if (!address) { try { address = Hypernab.pageAddress((await browserApi.tabs.get(details.tabId))?.url); } catch { /* tab closed */ } if (address) await browserApi.storage.session.set({ [`nav:${details.tabId}`]: { address, changedAt: 0 } }); }
     const context = stored[`context:${details.tabId}`] || {};
     const frame = context.frames?.[details.frameId || 0] || {};
     const source = new URL(details.url);
@@ -62,7 +67,7 @@ function capture(details, contentType = '') {
       observedDuration: frame.mediaUrl === details.url ? frame.duration : null,
       mime: contentType.split(';')[0], partial,
       size: Number(total || (!partial ? responseHeader('content-length') : 0)) || null,
-      detectedAt: Date.now()
+      detectedAt: Date.now(), pageAddress: address
     };
     const index = entries.findIndex(item => (item.identity || item.url) === entry.identity);
     if (index >= 0) {
@@ -167,18 +172,37 @@ browserApi.webRequest.onHeadersReceived.addListener(details => {
   }
 }, { urls: ['http://*/*', 'https://*/*'] }, ['responseHeaders']);
 
-browserApi.tabs.onUpdated.addListener((tabId, change) => {
-  if (change.url && change.status !== 'loading') notifyTab(tabId); // in-page navigation (no reload)
-  if (change.status !== 'loading') return;
+// The address of a tab changed without a new document (single-page site): remember when, so what was captured under the old address
+// can be told apart from what comes next (float.js candidates()). The hash alone is no change.
+function inPageNavigation(tabId, url, notify = true) {
+  if (notify) notifyTab(tabId);
+  const address = Hypernab.pageAddress(url), at = Date.now();
+  if (address) writes = writes.then(async () => {
+    const nav = (await browserApi.storage.session.get(`nav:${tabId}`))[`nav:${tabId}`];
+    if (nav?.address !== address) await browserApi.storage.session.set({ [`nav:${tabId}`]: { address, changedAt: at } });
+  }).catch(() => {});
+}
+// A new document is loading: everything captured for the old one goes.
+function pageLoading(tabId, url) {
   activity.delete(tabId);
   generations.set(tabId, (generations.get(tabId) || 0) + 1);
+  const loadedAddress = Hypernab.pageAddress(url);
   writes = writes.then(async () => {
     await browserApi.storage.session.remove(`tab:${tabId}`);
     await browserApi.storage.session.remove(`context:${tabId}`);
     await browserApi.storage.session.remove(`requests:${tabId}`);
-    await browserApi.storage.session.remove([`subs:${tabId}`, `subs-net:${tabId}`, `float:${tabId}`]);
+    await browserApi.storage.session.remove([`subs:${tabId}`, `subs-net:${tabId}`, `float:${tabId}`, `nav:${tabId}`]);
+    if (loadedAddress) await browserApi.storage.session.set({ [`nav:${tabId}`]: { address: loadedAddress, changedAt: 0 } });
     await browserApi.action.setBadgeText({ tabId, text: '' });
   }).catch(() => {});
+}
+// Firefox reports an address change without a reload as an update with a new url and no 'loading'; that is the in-page navigation.
+// Every 'loading' update (Chrome also reports pushState this way, and a back/forward-cache restore has no request at all) wipes the tab,
+// as it always did: the conservative choice, a page's captured requests are never kept for another document.
+browserApi.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.url && change.status !== 'loading') { inPageNavigation(tabId, change.url, true); return; }
+  if (change.status !== 'loading') return;
+  pageLoading(tabId, change.url);
 });
 browserApi.tabs.onRemoved.addListener(tabId => {
   diagnosticTabs.delete(tabId);
@@ -188,14 +212,14 @@ browserApi.tabs.onRemoved.addListener(tabId => {
     await browserApi.storage.session.remove(`tab:${tabId}`);
     await browserApi.storage.session.remove(`context:${tabId}`);
     await browserApi.storage.session.remove(`requests:${tabId}`);
-    await browserApi.storage.session.remove([`subs:${tabId}`, `subs-net:${tabId}`, `float:${tabId}`]);
+    await browserApi.storage.session.remove([`subs:${tabId}`, `subs-net:${tabId}`, `float:${tabId}`, `nav:${tabId}`]);
     generations.delete(tabId);
   }).catch(() => {});
 });
 
 function recordFrame(message, sender) {
   if (sender.id !== browserApi.runtime?.id || !sender.tab || sender.tab.id < 0 || !Hypernab.httpUrl(sender.url) || message?.type !== 'hypernab:media-context') return Promise.resolve({ ok: false });
-  const generation = generations.get(sender.tab.id) || 0;
+  const generation = generations.get(sender.tab.id) || 0, receivedAt = Date.now();
   writes = writes.then(async () => {
     if (generation !== (generations.get(sender.tab.id) || 0)) return;
     const key = `context:${sender.tab.id}`, mediaKey = `tab:${sender.tab.id}`;
@@ -208,6 +232,7 @@ function recordFrame(message, sender) {
     const duration = Number.isFinite(message.duration) && message.duration > 0 && message.duration <= 604800 ? message.duration : null;
     context.frames[frameId] = { url: sender.url, title, drm: message.drm === true || context.frames[frameId]?.drm === true, playerBlob: message.playerBlob === true, mediaUrl: Hypernab.httpUrl(message.url) ? message.url : null, height, duration };
     if (frameId === 0) context.title = title;
+    if (message.restart === true) context.restartAt = receivedAt; // a player started new media (src changed): see float.js candidates()
     const entries = (stored[mediaKey] || []).map(entry => entry.frameId === frameId ? { ...entry, frameUrl: sender.url, frameTitle: title, pageTitle: context.title || entry.pageTitle, drmSuspected: context.frames[frameId].drm, playerBlob: context.frames[frameId].playerBlob, observedHeight: message.url === entry.url ? height : null, observedDuration: message.url === entry.url ? duration : null } : { ...entry, pageTitle: context.title || entry.pageTitle });
     await browserApi.storage.session.set({ [key]: context, [mediaKey]: entries });
     notifyTab(sender.tab.id);

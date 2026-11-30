@@ -74,12 +74,21 @@ export function check({ repo = false, pkg = false, history = false, text = [] } 
     const resources = path.join(root, 'dist/win-unpacked/resources');
     if (!fs.existsSync(path.join(resources, 'app.asar'))) throw new Error('Paket bulunamadı; önce npm run dist.');
     const unpacked = fs.mkdtempSync(path.join(os.tmpdir(), 'hypernab-privacy-'));
+    // yt-dlp ships as its official one-folder build, copied unchanged from the SHA-256-verified release archive. Its licence texts,
+    // package metadata and scripts naturally hold other people's e-mail addresses, site names and their build paths; there only what
+    // could point at this computer's user (the Windows user name) and secret keys are looked for.
+    const vendorRules = ruleList.filter(([name]) => name === 'bilgisayar-kullanici-adi' || name === 'gizli-anahtar');
+    const vendored = relative => relative.startsWith('tools/yt-dlp/');
     try {
       execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['--yes', '@electron/asar', 'extract', path.join(resources, 'app.asar'), unpacked], { stdio: 'ignore', shell: process.platform === 'win32' });
       for (const [base, label] of [[unpacked, 'paket/asar'], [path.join(resources, 'engine'), 'paket/engine'], [path.join(resources, 'app-update.yml'), 'paket/app-update.yml']]) {
         if (!fs.existsSync(base)) continue;
         if (fs.statSync(base).isFile()) scanFile(base, label, ruleList, findings);
-        else walk(base, file => { if (!file.includes(`${path.sep}node_modules${path.sep}`)) scanFile(file, `${label}/${path.relative(base, file).replaceAll('\\', '/')}`, ruleList, findings); });
+        else walk(base, file => {
+          if (file.includes(`${path.sep}node_modules${path.sep}`)) return;
+          const relative = path.relative(base, file).replaceAll('\\', '/');
+          scanFile(file, `${label}/${relative}`, label === 'paket/engine' && vendored(relative) ? vendorRules : ruleList, findings);
+        });
       }
     } finally { fs.rmSync(unpacked, { recursive: true, force: true }); }
     const yml = path.join(root, 'dist/latest.yml');

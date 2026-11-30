@@ -32,8 +32,19 @@
   async function cacheWrite(url, value) { try { await api.storage.session.set({ [`inspect:${url}`]: { at: Date.now(), ...value } }); } catch { /* cache is optional */ } }
 
   // Which sources of this tab are worth offering: captured streams/files first, the page itself (resolved by yt-dlp) last.
+  // A single-page site switches videos without reloading: what the page loaded for the PREVIOUS video stays in the tab's record. An entry
+  // captured under another address than the tab has now (hash ignored) belongs to the previous video when the player has since started
+  // new media (background.js: context.restartAt) or newer entries came in under the current address. If neither happened the same video
+  // is still playing (a site that only rewrites its address) and everything stays usable. Entries without an address (older records) stay.
+  function currentEntries(tab, all, stored) {
+    const here = H.pageAddress(tab.url), nav = stored[`nav:${tab.id}`], restartAt = stored[`context:${tab.id}`]?.restartAt || 0;
+    const changedAt = nav?.address === here && nav.changedAt > 0 ? nav.changedAt : 0;
+    const restarted = changedAt > 0 && restartAt > changedAt, excluded = new Set();
+    if (here) for (const entry of all) if (entry.pageAddress && entry.pageAddress !== here && (restarted || all.some(other => other.pageAddress === here && other.detectedAt > entry.detectedAt))) excluded.add(entry);
+    return { entries: excluded.size ? all.filter(entry => !excluded.has(entry)) : all, excluded };
+  }
   function candidates(tab, stored) {
-    const entries = stored[`tab:${tab.id}`] || [];
+    const { entries, excluded } = currentEntries(tab, stored[`tab:${tab.id}`] || [], stored);
     const frames = Object.values(stored[`context:${tab.id}`]?.frames || {});
     const drm = frames.some(frame => frame.drm) || entries.some(entry => entry.drmSuspected);
     const pageUrl = H.httpUrl(tab.url) && !tab.url.startsWith(H.API) ? tab.url : null;
@@ -68,7 +79,7 @@
     // otherwise four failed sniff candidates can prevent it from ever being tried.
     const page = list.find(item => item.kind === 'PAGE');
     if (page && !limited.includes(page)) limited[limited.length - 1] = page;
-    return { drm, list: limited, entries };
+    return { drm, list: limited, entries, excluded };
   }
 
   async function connection(userAction = false) {
@@ -176,7 +187,7 @@
     hookActivity();
     const scope = `${tab.id}|${tab.url}`, version = (inspectionVersion.get(scope) || 0) + 1;
     inspectionVersion.set(scope, version);
-    const stored = await api.storage.session.get([`tab:${tab.id}`, `context:${tab.id}`]);
+    const stored = await api.storage.session.get([`tab:${tab.id}`, `context:${tab.id}`, `nav:${tab.id}`]);
     const { drm, list, entries } = candidates(tab, stored);
     // The picture height the page's own player is showing right now (the quality the user picked there).
     const frames = Object.values(stored[`context:${tab.id}`]?.frames || {});
@@ -373,9 +384,9 @@
   // Report for the user to paste into a bug report: what was captured (addresses reduced to their shape, no query strings, no cookies)
   // and how long the look-up takes, step by step. Only our own extension pages may ask.
   async function diagnose(tab) {
-    const stored = await api.storage.session.get([`tab:${tab.id}`, `context:${tab.id}`, `requests:${tab.id}`]);
+    const stored = await api.storage.session.get([`tab:${tab.id}`, `context:${tab.id}`, `nav:${tab.id}`, `requests:${tab.id}`]);
     const frames = stored[`context:${tab.id}`]?.frames || {};
-    const picked = candidates(tab, stored).list.map(item => ({ kind: item.kind, url: redact(item.url) }));
+    const found = candidates(tab, stored), picked = found.list.map(item => ({ kind: item.kind, url: redact(item.url) }));
     const started = Date.now(); let result;
     try { result = await inspectTab(tab, false); } catch (error) { result = { ok: false, error: error.message }; }
     // Subtitle candidates (the same look the download makes): track names/sizes and address shapes only, never the text or queries.
@@ -383,7 +394,7 @@
     const net = (await api.storage.session.get(`subs-net:${tab.id}`).catch(() => ({})))[`subs-net:${tab.id}`] || [];
     return {
       extension: api.runtime.getManifest?.().version, page: redact(tab.url),
-      captured: (stored[`tab:${tab.id}`] || []).map(entry => ({ kind: entry.kind, frame: entry.frameId, url: redact(entry.url), mime: entry.mime || null, size: entry.size || null, partial: entry.partial, rangeLimited: entry.rangeLimited, playerBlob: entry.playerBlob, playingHeight: entry.observedHeight || null })),
+      captured: (stored[`tab:${tab.id}`] || []).map(entry => ({ kind: entry.kind, frame: entry.frameId, url: redact(entry.url), mime: entry.mime || null, size: entry.size || null, partial: entry.partial, rangeLimited: entry.rangeLimited, playerBlob: entry.playerBlob, playingHeight: entry.observedHeight || null, ...(found.excluded.has(entry) ? { excluded: 'previous video' } : {}) })),
       frames: Object.fromEntries(Object.entries(frames).map(([id, frame]) => [id, { url: redact(frame.url || ''), media: frame.mediaUrl ? redact(frame.mediaUrl) : null, blob: frame.playerBlob, height: frame.height, duration: frame.duration, drm: frame.drm }])),
       candidates: picked,
       subtitles: { playerTracks: gathered.tracks.map(track => ({ lang: track.lang || null, label: track.label || null, default: track.default, chars: track.vtt.length })), trackAddresses: gathered.urls.filter(item => item.sure !== undefined).map(item => ({ url: redact(item.url), sure: item.sure })), network: net.map(entry => ({ url: redact(entry.url), mime: entry.mime || null, size: entry.size, sure: entry.sure, frame: entry.frameId })) },

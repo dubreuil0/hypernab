@@ -17,7 +17,7 @@ import os from 'node:os';
 import { sanitizeCookies, withCookie, writeCookieJar, removeCookieJar } from './session.js';
 import { ProgressMeter, NativeProgress, jobPhase, sourceMeasureKey, estimateBeforeDownload } from './job-progress.js';
 import { SubmissionStore, submissionId } from './submissions.js';
-import { mediaHeaders, baseExtractorArgs, formatSelector, cleanMediaError, sessionMessage, sessionRequired, inspectWithExtractor, extractMediaInfo, verifyVideo, mergeMediaFiles } from './media.js';
+import { mediaHeaders, baseExtractorArgs, ytDlpPath, formatSelector, cleanMediaError, sessionMessage, sessionRequired, inspectWithExtractor, extractMediaInfo, verifyVideo, mergeMediaFiles } from './media.js';
 import { requestRemote, NetworkStallError } from './network.js';
 import { downloadParallel, probeRange, publishFile, RangeUnsupportedError, SourceChangedError, SourceExpiredError, RateLimitedError } from './transfer.js';
 import { selectSourcePlan, sourceHeaders, safeExtension, isManifest } from './source-plan.js';
@@ -259,7 +259,7 @@ export class DownloadQueue {
 
   capabilities() {
     return {
-      ytDlp: fs.existsSync(path.join(this.toolsDirectory, 'yt-dlp.exe')),
+      ytDlp: fs.existsSync(ytDlpPath(this.toolsDirectory)),
       ffmpeg: fs.existsSync(path.join(this.toolsDirectory, 'ffmpeg.exe')),
       nodeRuntime: process.version,
       parallelConnections: this.settings.maxConnections,
@@ -1771,7 +1771,7 @@ export class DownloadQueue {
     if (job.speedLimitKiB) args.push('--limit-rate', String(job.speedLimitKiB * 1024));
     args.push('--', job.url);
     await new Promise((resolve, reject) => {
-      const child = this.processSpawner(path.join(this.toolsDirectory, 'yt-dlp.exe'), args, {
+      const child = this.processSpawner(ytDlpPath(this.toolsDirectory), args, {
         windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal
       });
       child.once('close', () => removeCookieJar(jar)); child.once('error', () => removeCookieJar(jar));
@@ -1847,7 +1847,7 @@ export class DownloadQueue {
     if (job.speedLimitKiB) args.push('--limit-rate', String(job.speedLimitKiB * 1024));
     args.push('--', job.audioUrl);
     const audioFile = await new Promise((resolve, reject) => {
-      const child = this.processSpawner(path.join(this.toolsDirectory, 'yt-dlp.exe'), args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal });
+      const child = this.processSpawner(ytDlpPath(this.toolsDirectory), args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal });
       child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
       let stderr = '', buffer = '', output = null;
       child.stdout.on('data', chunk => {

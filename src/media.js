@@ -20,6 +20,13 @@ export function mediaHeaders(input = {}) {
   return result;
 }
 
+// yt-dlp ships as its one-folder build (`tools/yt-dlp/yt-dlp.exe` + `_internal/`): it starts about 0.7 s faster than the one-file
+// build, which unpacks itself on every run. The one-file `tools/yt-dlp.exe` is only a fallback (dev machines).
+export function ytDlpPath(toolsDirectory) {
+  const folderBuild = path.join(toolsDirectory, 'yt-dlp', 'yt-dlp.exe');
+  return fs.existsSync(folderBuild) ? folderBuild : path.join(toolsDirectory, 'yt-dlp.exe');
+}
+
 // yt-dlp keeps a cache of its own (player scripts). It lives in Hypernab's own data folder, never in the user's home folder.
 const cacheArgs = () => process.env.HYPERNAB_DATA_DIR ? ['--cache-dir', path.join(process.env.HYPERNAB_DATA_DIR, 'ytdlp-cache')] : ['--no-cache-dir'];
 
@@ -88,7 +95,7 @@ export async function extractMediaInfo({ url, quality = 'best', formatId = null,
   // --flat-playlist: an address that is a whole series/playlist is recognised at once (list only) instead of resolving every video first.
   const args = [...baseExtractorArgs(toolsDirectory, headers, cookieFile), '--flat-playlist', '--skip-download', '--dump-single-json', '-f', selector, '--', url];
   return new Promise((resolve, reject) => {
-    const child = spawnManaged(path.join(toolsDirectory, 'yt-dlp.exe'), args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal: processSignal });
+    const child = spawnManaged(ytDlpPath(toolsDirectory), args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal: processSignal });
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
     let output = '', errors = '', oversized = false;
     child.stdout.on('data', chunk => {

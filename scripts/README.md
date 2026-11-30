@@ -36,6 +36,7 @@ Every check that starts a server or a browser uses its own port, temporary data/
 | `link-e2e.js` | "Download with Hypernab" on a link (real context-menu click). |
 | `subtitle-e2e.js` | Three generic ways a page shows subtitles; they end up in the file. |
 | `switch-e2e.js` | Capture on/off from the toolbar icon and the extension's settings page. |
+| `spa-switch-e2e.js` | A single-page site switches videos without reloading (`pushState` + new source): the panel answers for the new video, not the old one's HLS list; a rewrite-only address change keeps the same video's list; a real load still clears. Needs internet (public test assets). |
 | `overlay-real-browser.js` | The on-page button appears/hides correctly (also full screen). |
 | `site-diagnose.js` | Look-only: what the extension and the app see on a given real page URL. For bug reports. |
 | `bulk-add-check.js` | "Add several links" dialog. |
@@ -67,6 +68,7 @@ Every check that starts a server or a browser uses its own port, temporary data/
 | `extension-cost.js` | What the extension (and its native bridge) costs the browser, idle and under many requests. |
 | `extension-perf.js` | Content-script cost on heavy, constantly changing pages. |
 | `benchmark.js` | Time to resolve one URL with yt-dlp. `npm run benchmark -- <url>` |
+| `capture-timing.js` | The owner's flow in a real browser with the real extension: click the video, click the pill, wait for the quality list, add for later, next video (URLs from a file; `--next-selector` for in-page navigation, `--cores 2`, `--throttle`). Prints t_pill / t_list, job correctness and app CPU; report goes to a temp folder. |
 
 ## test-support/
 

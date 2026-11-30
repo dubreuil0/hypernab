@@ -18,12 +18,14 @@
   // In Firefox a content script's globalThis is a sandbox, NOT the page window: comparing against it is always "different".
   // Every window identity check therefore uses the real window object.
   const win = globalThis.window ?? globalThis;
+  const PLACE_MS = 120; // how often a drawn button re-reads where its video is
   const STAY_VISIBLE_PX = 140; // the button hides once the video's bottom edge is this close to the top of the window
   // A frame inside another page (the usual embedded player). The top-level page draws the button for it.
   const isChild = (() => { try { return Boolean(win.top) && win.self !== win.top; } catch { return true; } })();
-  function report(video) {
+  let restarts = 0;
+  function report(video, restart = false) {
     const url = video?.currentSrc || video?.src || '';
-    const message = { type: 'hypernab:media-context', title: document.title.slice(0, 240), url: /^https?:/i.test(url) ? url : null, playerBlob: /^blob:/i.test(url), height: video?.videoHeight || null, width: video?.videoWidth || null, duration: Number.isFinite(video?.duration) ? video.duration : null, drm };
+    const message = { type: 'hypernab:media-context', title: document.title.slice(0, 240), url: /^https?:/i.test(url) ? url : null, playerBlob: /^blob:/i.test(url), height: video?.videoHeight || null, width: video?.videoWidth || null, duration: Number.isFinite(video?.duration) ? video.duration : null, drm, ...(restart ? { restart: true, restartNo: ++restarts } : {}) };
     const identity = JSON.stringify(message);
     if (identity === last) return; last = identity;
     try { Promise.resolve(api.runtime.sendMessage(message)).catch(() => {}); }
@@ -95,7 +97,7 @@
     // The placement mode is decided ONCE from where the video sits in the page, then kept. Re-deciding on every tick made the
     // button jump left/right while scrolling. Vertically the button is never clamped to the window: it travels with the video,
     // slides out of the window and is simply hidden once fully out; scrolling back brings it up again in the same spot.
-    let mode = null;
+    let mode = null, placedWidth = 0;
     const place = () => {
       panel.dir = toast.dir = hint.dir = globalThis.HypernabText.dir?.() || 'ltr';
       const now = getRect();
@@ -121,6 +123,11 @@
       let top = mode === 'above' ? rect.top - h - gap : mode === 'side' ? rect.top : rect.top + 8;
       left = Math.round(Math.min(Math.max(4, left + offset.x), Math.max(4, width - w - 4))); // sideways stays inside the window; whole pixels keep the text and icons sharp
       top = Math.round(top + offset.y);
+      // The pointer is on the button (and it is not being dragged): it stays exactly where it is under the pointer, so the click lands,
+      // and it follows the video again when the pointer leaves. (A page that shifts its layout would otherwise slide it away mid-click.)
+      // (Where it is anchored stays too: a right-aligned button keeps its right edge when its words change width.)
+      if (hovered && !drag && bar.style.left && bar.style.top) { left = parseFloat(bar.style.left) + (mode === 'side' ? 0 : placedWidth - w); top = parseFloat(bar.style.top); }
+      placedWidth = w;
       // Instead of sliding out with the video's top edge, the button sticks to the top of the window while the video is still
       // visible, and disappears only once little of the video is left (it reappears in its own spot when scrolling back).
       if (top < 4) top = 4;
@@ -338,7 +345,9 @@
     refreshers.add(refresher);
     placers.add(place);
     prefetch();
-    timer = setInterval(place, 400); place();
+    // The button follows its video closely: a page that shifts its layout right after playback starts (players resizing, side columns
+    // loading) moves the video, and a button that catches up only every 400 ms is still at its old spot while the visitor aims at it.
+    timer = setInterval(place, PLACE_MS); place();
     return {
       remove: () => remove(null), open: () => { if (panel.hidden) openPanel(); }, busy,
       // Another video takes over: same button, new target, no leftover drag shift.
@@ -499,6 +508,18 @@
     video.addEventListener('playing', () => consider(video, true));
     video.addEventListener('timeupdate', () => consider(video)); // catches players whose size is only known after start
     video.addEventListener('encrypted', () => { drm = true; report(video); });
+    // New media in the same player (a single-page site switched videos): the background learns WHEN, so what the page loaded for the
+    // previous video is not offered for this one. A changed source address, or a clearly different length without a quality-style
+    // reload in between. Small looping previews do not count.
+    const played = { src: video.currentSrc || '', duration: Number.isFinite(video.duration) ? video.duration : 0 };
+    const restarted = () => { const info = describeSafe(video); if (!(info && Pick.isPreview(info))) report(video, true); };
+    video.addEventListener('loadstart', () => { const src = video.currentSrc || ''; const changed = Boolean(played.src) && Boolean(src) && src !== played.src; if (src) played.src = src; if (changed) { played.duration = 0; restarted(); } });
+    video.addEventListener('emptied', () => { played.duration = 0; });
+    video.addEventListener('durationchange', () => {
+      const length = Number.isFinite(video.duration) ? video.duration : 0, before = played.duration;
+      if (length > 0) played.duration = length;
+      if (before > 0 && length > 0 && Math.abs(length - before) > Math.max(1, before * 0.1)) restarted();
+    });
     report(video);
   }
   // Every <video> in this element or tree, including those in open shadow roots inside it; the shadow roots found are watched from now on.

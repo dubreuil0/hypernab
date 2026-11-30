@@ -3,7 +3,7 @@
 import { m } from './messages.js';
 import path from 'node:path';
 import { spawnManaged } from './process.js';
-import { baseExtractorArgs, mediaHeaders, cleanMediaError } from './media.js';
+import { baseExtractorArgs, ytDlpPath, mediaHeaders, cleanMediaError } from './media.js';
 import { parseRemoteUrl, resolveRemote, safeTitle } from './security.js';
 
 export const MAX_PLAYLIST = 200;
@@ -12,7 +12,7 @@ export async function listPlaylist({ url, toolsDirectory, headers = {}, signal }
   await resolveRemote(url);
   const args = [...baseExtractorArgs(toolsDirectory, headers), '--yes-playlist', '--flat-playlist', '--skip-download', '--dump-single-json', '--playlist-end', String(MAX_PLAYLIST), '--', url];
   const output = await new Promise((resolve, reject) => {
-    const child = spawnManaged(path.join(toolsDirectory, 'yt-dlp.exe'), args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal });
+    const child = spawnManaged(ytDlpPath(toolsDirectory), args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal });
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
     let out = '', err = '';
     child.stdout.on('data', chunk => { out += chunk; if (out.length > 8 * 1048576) child.kill(); });

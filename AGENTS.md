@@ -38,7 +38,7 @@ scripts/             everything you run by hand; see scripts/README.md
   perf/              memory/CPU measurements
   test-support/      harness shared by unit tests
 test/                unit tests (node:test), one file per area: *.test.js
-tools/               yt-dlp.exe, ffmpeg.exe, ffprobe.exe (not in git; see tools/README.md)
+tools/               yt-dlp/ (one-folder build), ffmpeg.exe, ffprobe.exe (not in git; see tools/README.md)
 ```
 
 Generated or local only (all in `.gitignore`): `node_modules/`, `build/` (extension builds, installer staging), `dist/` (installers and store zips), `data/` and `downloads/` (dev data), `.privacy-terms`, `handover/`.
