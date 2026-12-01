@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 import { freePort, browserUntil } from './browser-driver.js';
 import { installNative } from '../setup/install-native.js';
@@ -15,6 +15,19 @@ const exe = path.join(root, 'dist/win-unpacked/Hypernab.exe');
 // test copy runs, Windows re-points that shortcut to dist\win-unpacked (seen 1-2 s after the first test download finishes; not caused
 // by the notification or the AppUserModelID, both ruled out). Only a PC with a second copy of the app is affected, i.e. a developer's.
 const startShortcut = path.join(process.env.APPDATA || '', 'Microsoft/Windows/Start Menu/Programs/Hypernab.lnk');
+// A byte copy alone is not enough: a run that was killed before its end left the shortcut pointing at dist\, and the next run then
+// "put back" that wrong state. So the shortcut is also checked by its target, before and after: one that points into this repository
+// is pointed back at the installed app (when one is installed).
+const installedExe = path.join(process.env.LOCALAPPDATA || '', 'Programs/Hypernab/Hypernab.exe');
+function repairShortcut() {
+  if (!fs.existsSync(startShortcut) || !fs.existsSync(installedExe)) return false;
+  const script = `$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:HD_LNK); if ($s.TargetPath -and $s.TargetPath.ToLower().StartsWith($env:HD_REPO.ToLower())) { $s.TargetPath=$env:HD_EXE; $s.WorkingDirectory=(Split-Path $env:HD_EXE); $s.IconLocation=$env:HD_EXE + ',0'; $s.Save(); 'repaired' }`;
+  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, env: { ...process.env, HD_LNK: startShortcut, HD_REPO: root, HD_EXE: installedExe } });
+  const repaired = /repaired/.test(result.stdout || '');
+  if (repaired) console.log('NOTE the Start-menu shortcut pointed at this repository; it points at the installed app again');
+  return repaired;
+}
+repairShortcut();
 const shortcutBefore = fs.existsSync(startShortcut) ? fs.readFileSync(startShortcut) : null;
 const env = { ...process.env, HYPERNAB_LOCALE: 'tr-TR', HYPERNAB_PORT: String(port), HYPERNAB_DATA_DIR: path.join(dir, 'data'), HYPERNAB_DOWNLOAD_DIR: path.join(dir, 'downloads'), HD_DESKTOP_TEST: '1', HD_DESKTOP_PROFILE: path.join(dir, 'profile'), HD_WINDOW_DROP_MS: '5000' };
 const child = spawn(exe, ['--native-background', `--remote-debugging-port=${debug}`, `--inspect=${inspector}`], { env, stdio: 'ignore' });
@@ -413,5 +426,6 @@ try {
     assert.ok(fs.readFileSync(startShortcut).equals(shortcutBefore), 'the Start-menu shortcut could not be put back');
     console.log('NOTE the Start-menu shortcut of the installed app is as before (put back after the test)');
   }
+  await wait(3000); repairShortcut(); // Windows may re-point it a moment after the test copy closes
   console.log('Test directory: ' + dir);
 }
