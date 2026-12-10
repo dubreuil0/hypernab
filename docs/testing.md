@@ -2,7 +2,7 @@
 
 Three layers, from cheap to expensive. Run the first two before every commit; run the matching real-browser checks when you touch the extension, the UI or the desktop shell; run all of them before a release.
 
-## 1. Unit tests (offline, ~600 tests)
+## 1. Unit tests (offline, ~770 tests, about a minute)
 
 ```powershell
 npm test          # node --import ./test/setup-locale.js --test   (test/*.test.js)
@@ -51,8 +51,17 @@ Most accept `firefox` / `chrome` arguments; the default is both. Browsers run he
 | `HD_PLAYLIST` | `playlist-browser-smoke.js` (required) |
 | `HD_DESKTOP_TEST=1`, `HD_DESKTOP_PROFILE`, `HD_WINDOW_DROP_MS` | read by `desktop/main.cjs` only in test mode (set by `desktop-smoke.js`, `app-perf.js`): own profile folder, no real store page opened, shorter "destroy hidden window" delay |
 
-`site-diagnose.js` takes the page as an argument: `node scripts/e2e/site-diagnose.js <url> [firefox|chrome]`.
 | `HYPERNAB_LOCALE` | force a Windows locale (language tests) |
+
+`site-diagnose.js` takes the page as an argument: `node scripts/e2e/site-diagnose.js <url> [firefox|chrome]`.
+
+### Checking the extension-to-app bridge without a browser
+
+Start the app, then spawn `%LOCALAPPDATA%\Hypernab\NativeMessaging\HypernabNative-<hash>.exe` and write to its stdin one native-messaging frame: a 4-byte little-endian length followed by JSON `{"id":"<uuid>","version":1,"action":"request","method":"GET","route":"/api/status"}`. The launcher checks its arguments exactly as a browser passes them, so copy them: Chromium passes the origin `chrome-extension://decnigdaajpbapbcaieefjnjapeombpb/`; Firefox passes two arguments, the manifest path (`firefox.json`) and then the extension id `{ff631763-ed2a-4f74-ab15-ad73b115a8ee}`. With only the id the launcher rightly refuses ("invalid identity or installation"). Verified on app 0.20.0.
+
+### Visual matrix: when
+
+`visual-matrix.js` is slow. Do not run the whole matrix every round of a UI change; use `HD_LAYOUT_ONLY=1` / `HD_LAYOUT_QUICK=1` while working and run the full matrix once before a release. Before calling UI work done, also look at real screenshots at several sizes, scales and languages (see "Main window list: rules and layout" in [design-system.md](design-system.md)).
 
 ## Known quirks
 

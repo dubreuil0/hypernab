@@ -38,7 +38,7 @@ scripts/             everything you run by hand; see scripts/README.md
   perf/              memory/CPU measurements
   test-support/      harness shared by unit tests
 test/                unit tests (node:test), one file per area: *.test.js
-tools/               yt-dlp/ (one-folder build), ffmpeg.exe, ffprobe.exe (not in git; see tools/README.md)
+tools/               yt-dlp/ (one-folder build, pinned 2026.08.19), ffmpeg.exe, ffprobe.exe (not in git; restore: tools/README.md)
 ```
 
 Generated or local only (all in `.gitignore`): `node_modules/`, `build/` (extension builds, installer staging), `dist/` (installers and store zips), `data/` and `downloads/` (dev data), `.privacy-terms`, `handover/`.
@@ -54,7 +54,12 @@ Generated or local only (all in `.gitignore`): `node_modules/`, `build/` (extens
 | Why things are the way they are, rejected ideas, open work | [docs/decisions.md](docs/decisions.md) |
 | UI parts and visual rules | [docs/design-system.md](docs/design-system.md) |
 | Store texts, permission justifications, reviewer notes | [docs/store-listing.md](docs/store-listing.md) |
+| Fresh machine, new PC or taking over from a backup (clone, npm install, tools, privacy terms, pre-push hook, gh login) | [docs/development.md](docs/development.md#fresh-machine--after-reinstall) |
 | History of the work (old plans and notes, Turkish) | `handover/` if this copy of the folder has it (local only, never committed) |
+
+## Private, local-only material
+
+`handover/` (history, plans, `agent-notes.md` with the owner's working preferences) and `.privacy-terms` (private deny-list of the privacy check) are private and exist only on the owner's machine. Both are in `.gitignore`, and the privacy check scans everything git could add (`git ls-files -co --exclude-standard`), so a tracked or un-ignored copy would be flagged. Never commit, push, upload, package or quote them in a public text. If they exist in your copy, read `handover/agent-notes.md` first, then skim `handover/plans/` for history; if they do not exist (fresh clone), the public docs are enough and the owner can supply them.
 
 ## Rules
 
@@ -69,7 +74,11 @@ These were decided by the owner and enforced by tests or review. Do not relax th
 7. **Version bump:** change `package.json`, only the two root `version` lines of `package-lock.json` (never dependency versions) and the README version lines. The extension version is only in `extension/manifest.json`.
 8. **Releases need the owner's approval** and go through the checklist in [docs/release.md](docs/release.md).
 9. **No competitor product names** in the repository, notes or store texts.
-10. **Lightweight without losing speed.** A memory or CPU saving that slows downloads or makes the UI stutter is not accepted; measure with `scripts/perf/`.
+10. **Lightweight without losing speed.** A memory or CPU saving that slows downloads or makes the UI stutter is not accepted; measure with `scripts/perf/`. A yt-dlp update is measured with `scripts/perf/capture-timing.js` first (the pinned folder build is 2026.08.19).
+11. **UI is always aligned and readable.** Nothing may shift when a control appears or a state changes (fixed slots and widths); inputs show what is typed; main actions are obvious; check real screenshots at several sizes, scales and languages before calling UI work done. Details: [docs/design-system.md](docs/design-system.md).
+12. **Public texts are plain and video-first** ("catches videos on web pages and downloads them"; say "download", not "save"; no "download manager" lead). See [docs/decisions.md](docs/decisions.md).
+13. **Think global.** Every feature is for all users: all Chromium/Firefox-family browsers, all languages and right-to-left, slow network or disk, a file never lost. Start each plan with a short "general view" note.
+14. **Protect the owner's real data.** Never touch the installed app, its port 17846 or `%APPDATA%\Hypernab\data`. Before work that could affect the download list, back it up outside the repository and test on copies ([docs/development.md](docs/development.md#protect-the-owners-data)). Never delete or clean up files without the owner's approval.
 
 ## Working style the owner expects
 
@@ -83,12 +92,14 @@ These were decided by the owner and enforced by tests or review. Do not relax th
 
 ```powershell
 npm install
-npm test                         # ~590 unit tests, about a minute
+npm test                         # ~770 unit tests, about a minute (= node --import ./test/setup-locale.js --test)
 npm run check                    # syntax check of the main files
 npm start                        # engine + UI in the browser at http://127.0.0.1:17846 (dev data in ./data)
 npm run desktop                  # the Electron app against the source tree
 npm run dist                     # installer in dist/ (needs tools/*.exe)
 node scripts/e2e/desktop-smoke.js  # end-to-end check of the built app
 ```
+
+In Windows PowerShell, if `npm` is blocked ("running scripts is disabled"), use `npm.cmd`. Real-browser tests need `npm run test:browsers:prepare` once. `desktop-smoke.js` has a known flaky tray-panel step (rerun; see [docs/testing.md](docs/testing.md)). After a reinstall: [Fresh machine section](docs/development.md#fresh-machine--after-reinstall).
 
 Node.js 22.13 or newer. Windows only (the native-messaging launcher is compiled with the .NET Framework `csc.exe` that ships with Windows).
