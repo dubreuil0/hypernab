@@ -14,6 +14,7 @@ The extension needs access to the pages you visit only to do its single job: fin
 |---|---|---|
 | Addresses and response headers of media requests on the pages you open | To notice a playing video or stream and show the **Download** button | Only to the Hypernab app on your computer (`127.0.0.1`), when you ask to download |
 | The address of a link you right-click and choose **Download with Hypernab** (and the page it is on) | To hand that one file to Hypernab | Only to the Hypernab app on your computer, only at that click |
+| A small summary of what the extension saw for the video you download: the extension version, the browser name and version, the host names of the page and of the captured media, how many candidates it saw, how long its look-ups took | To show it in the error report if that download fails, so that the problem can be traced | Only to the Hypernab app on your computer, at the moment you start that download. Host names only: no page text, no addresses beyond the host name, no cookies |
 | Browser cookies | Some files and videos need your signed-in session to be fetched | Read **only when you press a button for that one file or choose "Download with Hypernab" on a link**, only for that file's address, sent only to the app on your computer. They are kept in memory; when the media engine (yt-dlp) needs them they are written to a short-lived temporary file for the length of that one run, deleted when it ends (leftovers are swept at the next start). They are never written to the history, a log or a report |
 | Your extension settings (for example the language and the file-size limit) | To remember your choices | Kept in the browser's own extension storage on your computer |
 
@@ -25,6 +26,7 @@ The extension does not read the content of pages beyond finding videos and subti
 - Keeps your download list and history on your computer: file name, state, folder, size and times, the site name, and for jobs in the list the source address (with any signed query it had) and the address of the page you came from (without query), plus the browser name (User-Agent) sent with the download. It never saves cookies. Clearing the queue removes the list entries; downloaded files stay.
 - Once after it starts, asks GitHub whether a newer version exists. A new version is never downloaded without your approval. GitHub receives the usual information of a web request (such as your IP address), as with any website.
 - Optionally (off by default), reads the clipboard to offer to add links, only while that setting is on. Nothing from the clipboard is stored or sent.
+- When a download or a look-up fails, you can press **Report**: Hypernab makes a plain-text report of that one error on your computer (error code, steps and times, host names, no addresses beyond the host name, no folders, no user names), shows it to you first, and you choose to copy it or save it as a file. Nothing is sent by itself. A short connection test (a name lookup, a connection and one 1 KB request without cookies) runs only when you open the report, only towards the server of that download.
 
 ## What Hypernab does not do
 

@@ -246,5 +246,27 @@
   }
   // The address of a page without its #hash: what "another page" means for a single-page site (the hash alone does not change the video).
   const pageAddress = value => { const url = httpUrl(value); if (!url) return ''; url.hash = ''; return url.href; };
-  globalThis.Hypernab = { pageAddress, pickSound, API, subtitlePayload, gatherSubtitles, httpUrl, mediaKind, isFileKind, fileRank, segmentLike, fileSources, streamSources, rangeLimited, sourceFor, groupEntries, bytes, duration, size, sessionCookies, optionIdentity, transientError, reselect, Client };
+  // A small summary of what THIS extension saw for the capture being handed over, sent with the download so the app's error report can show it
+  // (extension 0.12.5). Only shapes: host names, kinds, counts, sizes and times; never an address path, query, cookie, header or page text.
+  // The app rebuilds it field by field and drops anything unexpected, so an older or newer app simply ignores what it does not know.
+  function captureContext({ version, userAgent, pageUrl, found = [], chosenUrl, chosenKind, frames = [], timings = [], errors = [], drm = false, now = Date.now() } = {}) {
+    const host = raw => { const url = httpUrl(raw); return url ? url.hostname.toLowerCase() : null; };
+    const word = value => (typeof value === 'string' && /^[A-Za-z][A-Za-z0-9]{1,11}$/.test(value) ? value.toUpperCase() : null);
+    const ua = String(userAgent || ''), found_ = /(Edg|OPR|Firefox|Chrome)\/(\d+)/.exec(ua);
+    const browser = found_ ? `${{ Edg: 'Edge', OPR: 'Opera', Firefox: 'Firefox', Chrome: 'Chrome-family' }[found_[1]]} ${found_[2]}` : null;
+    const index = found.findIndex(item => item.url === chosenUrl);
+    const picked = index >= 0 ? found[index] : null;
+    const playing = frames.some(frame => frame?.mediaUrl === chosenUrl && frame.height > 0);
+    const clean = value => String(value ?? '').replace(/https?:\/\/\S+/gi, '<address>').replace(/[\r\n]+/g, ' ').slice(0, 100);
+    const context = {
+      v: 1, ext: typeof version === 'string' ? version : undefined, browser: browser || undefined, page: host(pageUrl) || undefined,
+      seen: found.length, drm: drm === true ? true : undefined, frames: frames.length || undefined,
+      candidates: found.slice(0, 8).map(item => ({ kind: word(item.kind), host: host(item.url), mime: item.entry?.mime || undefined, size: item.entry?.size > 0 ? item.entry.size : undefined, partial: item.entry?.partial === true ? true : undefined, playing: frames.some(frame => frame?.mediaUrl === item.url && frame.height > 0) ? true : undefined })),
+      chosen: { kind: word(picked?.kind || chosenKind), host: host(chosenUrl), index: index >= 0 ? index : undefined, seenMs: picked?.entry?.detectedAt ? Math.max(0, now - picked.entry.detectedAt) : undefined, why: picked ? (playing ? 'playing' : picked.master ? 'master' : 'first') : undefined },
+      lookups: timings.slice(-6).map(step => ({ kind: word(step.kind), host: host(step.rawUrl || step.url), ms: step.ms, ok: step.ok, options: step.options, error: step.error ? clean(step.error) : undefined })),
+      errors: errors.slice(-4).map(clean)
+    };
+    return JSON.parse(JSON.stringify(context)); // no undefined keys
+  }
+  globalThis.Hypernab = { captureContext, pageAddress, pickSound, API, subtitlePayload, gatherSubtitles, httpUrl, mediaKind, isFileKind, fileRank, segmentLike, fileSources, streamSources, rangeLimited, sourceFor, groupEntries, bytes, duration, size, sessionCookies, optionIdentity, transientError, reselect, Client };
 })();

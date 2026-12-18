@@ -41,6 +41,7 @@ Every check that starts a server or a browser uses its own port, temporary data/
 | `site-diagnose.js` | Look-only: what the extension and the app see on a given real page URL. For bug reports. |
 | `bulk-add-check.js` | "Add several links" dialog. |
 | `list-actions-check.js` | The list's action bar, selection, cancel confirmation, undo. Prints "failed" inside OK lines; exit code 0 means pass. |
+| `report-check.js` | The error report window in real Chrome: the Report button on a failed row and on a failed quality look-up, the preview, instant Copy, the connection test added within 4 s, Save as file (browser fallback), nothing shifts, tr/en/ar x dark/light x two window sizes. Usage: `node scripts/e2e/report-check.js chrome`. |
 | `list-browser-smoke.js`, `history-browser-smoke.js`, `appearance-browser-smoke.js` | List layout, history view, themes in the web UI. |
 | `playlist-browser-smoke.js` | Playlist flow with the real yt-dlp (internet; needs `HD_PLAYLIST=<url>`). |
 | `ui-language-check.js`, `language-settings-check.js`, `language-packs-check.js` | Interface language selection and that every language pack covers every key. |
@@ -66,6 +67,7 @@ Every check that starts a server or a browser uses its own port, temporary data/
 |---|---|
 | `app-perf.js` | Memory/CPU of the whole app process tree: tray idle, window, 200-row list, scrolling, downloading. |
 | `extension-cost.js` | What the extension (and its native bridge) costs the browser, idle and under many requests. |
+| `speed-gate.js` (+ `speed-gate-run.js`) | The release speed gate: the same downloads on an old and a new engine folder, A B A B in fresh processes (clean local HLS, local ranged file, real HLS, real file); accepts when speed >= 97 % and CPU/memory <= 103 %. See `node scripts/perf/speed-gate.js` header. |
 | `extension-perf.js` | Content-script cost on heavy, constantly changing pages. |
 | `benchmark.js` | Time to resolve one URL with yt-dlp. `npm run benchmark -- <url>` |
 | `capture-timing.js` | The owner's flow in a real browser with the real extension: click the video, click the pill, wait for the quality list, add for later, next video (URLs from a file; `--next-selector` for in-page navigation, `--cores 2`, `--throttle`). Prints t_pill / t_list, job correctness and app CPU; report goes to a temp folder. |

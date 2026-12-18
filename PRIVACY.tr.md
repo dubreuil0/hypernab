@@ -14,6 +14,7 @@ Eklenti, ziyaret ettiğin sayfalara yalnızca tek işi için erişir: istediğin
 |---|---|---|
 | Açtığın sayfalardaki medya isteklerinin adresleri ve yanıt başlıkları | Oynayan videoyu veya yayını fark edip **İndir** düğmesini göstermek | Yalnızca bilgisayarındaki Hypernab uygulamasına (`127.0.0.1`), sen indirmek istediğinde |
 | Sağ tıklayıp **Hypernab ile indir** dediğin bağlantının adresi (ve bulunduğu sayfa) | O tek dosyayı Hypernab'a vermek | Yalnızca bilgisayarındaki Hypernab uygulamasına, yalnızca o tıklamada |
+| Indirdigin video için eklentinin gördüklerinin küçük bir özeti: eklenti sürümü, tarayıcı adı ve sürümü, sayfanın ve yakalanan medyanın ana bilgisayar adları, kaç aday gördüğü, sorgularının ne kadar sürdüğü | O indirme başarısız olursa hata raporunda göstermek, sorunun izini sürebilmek için | Yalnızca bilgisayarındaki Hypernab uygulamasına, o indirmeyi başlattığın anda. Sadece ana bilgisayar adları: sayfa metni yok, ana bilgisayar adı dışında adres yok, çerez yok |
 | Tarayıcı çerezleri | Bazı dosya ve videolar, giriş yaptığın oturumla alınabilir | **Yalnızca o dosya için bir düğmeye bastığında ya da bir bağlantıda "Hypernab ile indir"i seçtiğinde** okunur, yalnızca o dosyanın adresi için, yalnızca bilgisayarındaki uygulamaya gider. Bellekte tutulur; medya motoru (yt-dlp) gerektirdiğinde yalnızca o tek çalışma süresince kısa ömürlü bir geçici dosyaya yazılır ve çalışma bitince silinir (artıklar bir sonraki başlangıçta süpürülür). Geçmişe, günlüğe ya da rapora hiçbir zaman yazılmaz |
 | Eklenti ayarların (örneğin dil ve dosya boyutu sınırı) | Seçimlerini hatırlamak | Bilgisayarında tarayıcının kendi eklenti deposunda durur |
 
@@ -25,6 +26,7 @@ Eklenti, oynatabildiğin video ve altyazıları bulmanın ötesinde sayfa içeri
 - İndirme listeni ve geçmişini bilgisayarında tutar: dosya adı, durum, klasör, boyut ve zamanlar, site adı; listedeki işler için ayrıca kaynak adresi (varsa imzalı sorgusuyla), geldiğin sayfanın adresi (sorgusuz) ve indirmeyle gönderilen tarayıcı adı (User-Agent). Çerezleri hiçbir zaman kaydetmez. Kuyruğu temizlemek liste kayıtlarını kaldırır; indirilen dosyalar durur.
 - Açıldıktan kısa süre sonra bir kez GitHub'a yeni sürüm olup olmadığını sorar. Yeni sürüm senin onayın olmadan indirilmez. GitHub, her web sitesi gibi sıradan bir web isteğinin bilgisini (örneğin IP adresini) görür.
 - İsteğe bağlı olarak (varsayılan kapalı), bağlantı eklemeyi önermek için panoyu okur; yalnızca bu ayar açıkken. Panodan hiçbir şey saklanmaz ya da gönderilmez.
+- Bir indirme ya da kalite sorgusu başarısız olduğunda **Rapor** düğmesine basabilirsin: Hypernab o tek hatanın düz metin raporunu bilgisayarında hazırlar (hata kodu, adımlar ve süreler, ana bilgisayar adları; ana bilgisayar adı dışında adres, klasör ve kullanıcı adı yok), önce sana gösterir ve kopyalamayı ya da dosya olarak kaydetmeyi sen seçersin. Kendiliğinden hiçbir şey gönderilmez. Kısa bir bağlantı sınaması (ad sorgusu, bağlantı ve çerezsiz 1 KB'lık bir istek) yalnızca raporu açtığında ve yalnızca o indirmenin sunucusuna yapılır.
 
 ## Hypernab'ın yapmadıkları
 

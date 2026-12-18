@@ -14,6 +14,7 @@ npm run check     # node --check on the main files
 - `protection-*.test.js` are adversarial tests (request-order shuffles, failing servers, foreign senders, cookie isolation); see [protection-tests.md](protection-tests.md). `node scripts/smoke/protection-check.js [--full]` runs them and proves no source file changed during the run.
 - Some tests are guards that a removed feature stays removed (automatic file takeover, the old popup, the queue, the old extension wizard). Do not delete them as "dead references".
 - `privacy-source.test.js` and `store-package.test.js` check that packages contain only what they should.
+- Error reports (0.22.9): `report-redact.test.js` (everything private is removed), `failure-record.test.js` (one table of failure kinds: DNS, TCP refused, reset before and after data, TLS, timeout, 403/404/410, disk full, merge, yt-dlp, each through the real network layer or the real HLS / parallel-HTTP / yt-dlp path with fake servers and programs), `job-report.test.js` (report text and size cap, capture context and the extension summary, last attempts, the connection test and its 4 s budget, the engine routes on a free port), `job-report-save.test.js` (the save command, the Report button rules, the window markup); `float.test.js` has the extension-side summary tests. Real browser: `node scripts/e2e/report-check.js chrome` (Report window on a failed row and on a failed quality look-up, tr/en/ar, dark/light, 1920x1080 and 1366x768, screenshots in `ds-shots`).
 
 ## 2. Smoke checks (real tools/network, no browser)
 

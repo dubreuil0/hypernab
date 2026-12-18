@@ -3,6 +3,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import { timingSafeEqual } from 'node:crypto';
 import { clipName, HIDDEN_CHARACTERS } from './file-layout.js';
+import { tag } from './failure.js';
 
 export function validToken(actual, expected) {
   if (typeof actual !== 'string' || typeof expected !== 'string') return false;
@@ -40,7 +41,10 @@ export function parseRemoteUrl(raw) {
 
 export async function resolveRemote(raw) {
   const url = parseRemoteUrl(raw);
-  const records = await dns.lookup(url.hostname.replace(/^\[|\]$/g, ''), { all: true });
+  const hostname = url.hostname.replace(/^\[|\]$/g, '');
+  let records;
+  try { records = await dns.lookup(hostname, { all: true }); }
+  catch (error) { throw tag(error, { hnStep: 'dns', hnHost: hostname }); } // the failure record says the name could not be resolved
   if (!records.length || records.some(r => isPrivateAddress(r.address))) throw new Error(m('e.local-private-network-addresses-cannot-be'));
   return { url, records };
 }

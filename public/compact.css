@@ -253,3 +253,17 @@ html[data-appearance="dense"] .job-state .ic { width:13px;height:13px;margin-inl
   html[data-appearance="dense"] .list-actions .list-tools { flex-wrap:wrap;max-width:100%; }
   html[data-appearance="dense"] .list-tools .hd-select.hd-native { min-width:0; }
 }
+
+/* the error report window and its button slot: fixed sizes, so opening it or a state change never moves a row */
+#report-dialog { width:80vw;max-width:960px; } /* the window-wide dialog rule caps at 440 px; the report needs room for its lines */
+#report-dialog>p { margin:8px 0 0; }
+#report-dialog>p.report-status { margin:6px 0 0; }
+.report-actions { flex-wrap:nowrap;justify-content:flex-end; }
+.report-actions #report-close { margin-inline-end:auto; }
+#report-text { width:100%;height:min(22rem,50vh);resize:none;margin-top:8px;font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;overflow-x:hidden;overflow-y:auto;direction:ltr;text-align:left; }
+.report-picker { margin-top:8px; }
+.report-picker .select { display:block; }
+.report-status { min-height:1.5em;margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--muted); }
+.report-status.error { color:var(--danger); }
+.report-slot { display:flex;align-items:center;min-height:30px;margin:2px 0 4px; }
+.toasts .btn.sm { margin-inline-start:10px;vertical-align:middle; }

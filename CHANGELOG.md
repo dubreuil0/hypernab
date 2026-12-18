@@ -4,6 +4,11 @@
 
 All released versions, newest first. Each version links to its release page. “Extension” is the browser extension, which is versioned separately and updates through the Chrome Web Store and Firefox Add-ons.
 
+## [0.22.9](https://github.com/dubreuil0/hypernab/releases/tag/v0.22.9) · 2026-12-18 · extension 0.12.5
+- A failed download or look-up now has a **Report** button. It makes a plain-text report of that one error on your computer, shows it to you first, and you copy it or save it as a file. Nothing is sent by itself, and addresses, folders and user names are left out.
+- A network that keeps cutting the connection is waited out: pieces are retried up to 8 times with a growing wait, and the connection count comes back by itself. When the network cuts a server before any data arrives, you now get a clear sentence instead of "read ECONNRESET"; other network errors also show a plain sentence in your language.
+- Extension 0.12.5 sends a small summary of what it saw for the video (browser, page host, the candidates it found and which one it chose), so the report shows it too. Download speed, CPU and memory stay the same as 0.22.8 (measured). The new texts are not yet reviewed by native speakers.
+
 ## [0.22.8](https://github.com/dubreuil0/hypernab/releases/tag/v0.22.8) · 2026-12-01 · extension 0.12.4
 - A tidier main window: every download has a pause/resume button at the start of its row, the buttons above the list have words, and the search box is wide enough to read.
 - Columns stay lined up whatever a download is doing; column widths can be dragged again and are remembered.

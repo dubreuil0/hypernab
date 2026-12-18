@@ -32,9 +32,14 @@ import { readHls, readHlsResponse, hlsInfo, audioChoices } from './hls.js';
 import { enrichPlaylistFormats } from './playlist-probe.js';
 import { summarizeMedia } from './media.js';
 import { downloadHls } from './hls-download.js';
-import { recoverRead, RemoteResponseError, recordRecovery } from './recovery.js';
+import { recoverRead, explainCut, RemoteResponseError, recordRecovery } from './recovery.js';
 import { hlsTotalEstimate, sourceSize } from './hls-size.js';
 import { listPlaylist, episodeName, MAX_PLAYLIST } from './playlist.js';
+import { tag, failureRecord, AttemptLog } from './failure.js';
+import { handoffContext } from './handoff-context.js';
+import { buildReport, runProbe } from './job-report.js';
+import { hostOnly } from './report-redact.js';
+import { friendlyNetworkMessage } from './friendly-error.js';
 const MAX_LINKS = 100; // links added at once
 import { resolveLanguage, interfaceLanguage, validInterfaceLanguage, validSubtitleLanguage, validAudioLanguage } from './language.js';
 import { decodeText } from './text-decode.js';
@@ -44,7 +49,7 @@ export function assertCompleteResponse(response) {
   if (![200, 206].includes(response.statusCode)) {
     const code = response.statusCode;
     response.destroy();
-    throw new Error(cleanMediaError(m('e.http-code-the-server-refused-the', { code })));
+    throw Object.assign(new Error(cleanMediaError(m('e.http-code-the-server-refused-the', { code }))), { status: code });
   }
   if (response.statusCode === 206 || response.headers['content-range']) {
     const range = /^bytes 0-(\d+)\/(\d+)$/.exec(response.headers['content-range'] || '');
@@ -186,6 +191,8 @@ export class DownloadQueue {
     this.deepVerifier = deepVerifier;
     this.processSpawner = processSpawner;
     this.jobs = [];
+    this.attempts = new AttemptLog(() => randomUUID()); // the last few failures that never became a download (memory only)
+    this.extensionSeen = () => false; // server.js tells whether the browser extension talked to the app lately (the report mentions it)
     this.active = new Map();
     this.offered = new Map(); // url -> { at, options: Map(formatId -> label) } from the latest inspection
     this.subtitleUploads = new Map(); // upload id -> subtitle text pieces sent by the browser (memory only)
@@ -370,7 +377,7 @@ export class DownloadQueue {
     const filesIn = this.fileLister();
     // Signed source URLs are persisted locally but not exposed in queue responses.
     return this.jobs.map(original => {
-      const { url, headers, submissionFingerprint, audioUrl, subtitlePending, pageUrl: _page, originUrl: _origin, ...job } = original;
+      const { url, headers, submissionFingerprint, audioUrl, subtitlePending, pageUrl: _page, originUrl: _origin, failure: _failure, context: _context, ...job } = original; // the failure record and the capture context reach the window only inside a report
       const settling = this.active.has(job.id) && job.status !== 'running';
       const phase = jobPhase(job, settling);
       const meter = this.meter(original); meter.stage(phase);
@@ -698,7 +705,7 @@ export class DownloadQueue {
     for (const entry of entries.slice(0, Math.max(0, entries.length - 8))) entry.raw = null;
   }
 
-  add(input) {
+  add(input, meta = {}) {
     const url = parseRemoteUrl(input.url).href;
     const nativeHls = this.offered.get(url)?.raw?.nativeHls === true || /\.m3u8(?:\?|$)/i.test(url);
     const engine = !nativeHls && input.engine === 'direct' && !isManifest('', url) ? 'direct' : 'extractor';
@@ -758,6 +765,7 @@ export class DownloadQueue {
       status: toQueue ? 'held' : 'queued', received: 0, total: null, speed: 0, createdAt: new Date().toISOString(), error: null, file: null
     };
     if (nativeHls) { job.total = this.hlsEstimate(job, this.cachedSelection(job) || {}); job.sizeKind = job.total ? 'approx' : 'unknown'; }
+    try { job.context = handoffContext(input, job, meta.client); } catch { /* the capture context is optional */ }
     fs.mkdirSync(job.directory, { recursive: true });
     // Cookies are only taken from the inspection the user just made for this exact URL (never from the request body).
     const session = this.offered.get(url);
@@ -953,7 +961,11 @@ export class DownloadQueue {
         } catch (error) {
           if (error.code === 'QUEUE_FULL') result.full = true;
           else if (error.code === 'duplicate') result.skipped++;
-          else { result.failed++; if (result.errors.length < 3 && !result.errors.includes(error.message)) result.errors.push(error.message); }
+          else {
+            result.failed++;
+            const text = friendlyNetworkMessage(error) ?? error.message; if (result.errors.length < 3 && !result.errors.includes(text)) result.errors.push(text);
+            result.attemptId = this.noteAttempt('links', error, { url }, { client: 'window' }) || result.attemptId; // the window's "Report" button for this list
+          }
         }
       }
     };
@@ -988,7 +1000,7 @@ export class DownloadQueue {
     } finally { response.destroy(); }
   }
 
-  async takeFile(input = {}) {
+  async takeFile(input = {}, meta = {}) {
     const url = parseRemoteUrl(input.url).href;
     let referer; try { referer = input.referer ? parseRemoteUrl(input.referer).href : undefined; } catch { referer = undefined; }
     const cookies = sanitizeCookies(input.cookies, [url, referer]);
@@ -1010,7 +1022,7 @@ export class DownloadQueue {
     this.probeSeeds ??= new Map();
     for (const [key, seed] of this.probeSeeds) if (Date.now() - seed.at > 30000) this.probeSeeds.delete(key);
     this.probeSeeds.set(url, { probe: probe.raw || null, at: Date.now() });
-    const id = this.add({ url, engine: 'direct', fileMode: true, fileName: name, referer, userAgent: input.userAgent, pageUrl: referer, start, submissionId: input.submissionId, quality: 'best' });
+    const id = this.add({ url, engine: 'direct', fileMode: true, fileName: name, referer, userAgent: input.userAgent, pageUrl: referer, start, submissionId: input.submissionId, quality: 'best', context: input.context }, meta);
     const job = this.jobs.find(item => item.id === id);
     return { id, name, total: probe.total, ranges: probe.ranges, category: categoryFor(name, probe.contentType), risk: riskOf(name), directory: job?.directory || this.currentDirectory(), queued: start === 'queue' };
   }
@@ -1088,6 +1100,83 @@ export class DownloadQueue {
     fs.writeFileSync(`${this.stateFile}.tmp`, JSON.stringify(this.jobs, null, 2));
     fs.renameSync(`${this.stateFile}.tmp`, this.stateFile);
   }
+
+  // ---- Error reports (job-report.js): the record written when the error happened, plus what is known about the capture ----
+  recordFailure(job, error) {
+    try {
+      const started = Date.parse(job.startedAt);
+      // A reset before the transfer even started (the size look-up) also arrived without data.
+      if (error && typeof error === 'object' && error.hnSawData === undefined && !job.received && !job.transfer?.networkBytes) tag(error, { hnSawData: false });
+      job.failure = failureRecord(error?.hnSawData === false ? explainCut(error, false) : error, { host: (() => { try { return new URL(job.url).hostname; } catch { return null; } })(), kind: job.nativeHls ? 'hls' : job.engine === 'direct' ? 'http' : 'yt-dlp',
+        bytes: job.received, total: job.total, attempt: job.autoRetries || 0, connections: job.transfer?.connections, elapsedMs: Number.isFinite(started) ? Date.now() - started : undefined });
+    } catch { /* a failure record must never turn a failure into a crash */ }
+  }
+
+  // A failure that never became a download (a quality look-up, a pasted list, a hand-over): only the last few, in memory. Returns the id the window asks the report by.
+  noteAttempt(kind, error, input = {}, meta = {}) {
+    try {
+      if (error?.code === 'duplicate' || error?.name === 'AbortError') return null;
+      let raw = null; try { raw = { url: parseRemoteUrl(input.url).href, headers: mediaHeaders(input) }; } catch { /* no usable address to test */ }
+      return this.attempts.add({ kind, error, input, client: meta.client, extra: { ...(raw ? { _raw: raw } : {}), context: handoffContext(input, {}, meta.client) } }).id;
+    } catch { return null; }
+  }
+
+  reportSubject(ref = {}) {
+    if (typeof ref.attemptId === 'string') {
+      const attempt = this.attempts.get(ref.attemptId);
+      if (!attempt) throw new Error(m('e.not-found'));
+      return { attempt, failure: attempt.failure, base: attempt.at, context: attempt.context, targets: { failureHost: attempt.failure?.host, urls: attempt._raw ? [attempt._raw] : [] } };
+    }
+    const job = this.jobs.find(item => item.id === ref.jobId);
+    if (!job) throw new Error(m('e.not-found'));
+    const started = Date.parse(job.startedAt), hostOf = raw => { try { return raw ? new URL(raw).hostname : null; } catch { return null; } };
+    const failure = job.failure || (job.error ? { ...failureRecord(new Error(job.error), { kind: null }), step: 'unknown' } : null);
+    const first = (job.recovery || []).find(item => item.event === 'transfer-observed');
+    const base = Number.isFinite(started) ? started : job.recovery?.[0]?.at ?? failure?.at;
+    const urls = [{ url: job.url, headers: job.headers }, ...(job.audioUrl ? [{ url: job.audioUrl, headers: job.headers }] : []), ...(job.pageUrl ? [{ url: job.pageUrl, headers: {} }] : [])];
+    return {
+      base, failure, context: job.context, recovery: job.recovery || [],
+      job: { id: job.id, kindLabel: job.nativeHls ? 'HLS' : job.kind === 'file' ? 'file (taken over from the browser)' : job.engine === 'direct' ? 'direct HTTP' : 'yt-dlp', status: job.status,
+        quality: job.formatLabel || (job.quality !== 'best' ? job.quality : null) || null, mediaHost: hostOf(job.url), pageHost: job.pageHost || null, audioHost: hostOf(job.audioUrl),
+        received: job.received, total: job.total, autoRetries: job.autoRetries || 0, pieceRetries: (job.recovery || []).filter(item => ['hls-retry', 'probe-retry'].includes(item.event)).length, connections: job.transfer?.connections, firstDataMs: first?.elapsedMs,
+        elapsedMs: failure?.elapsedMs ?? (Number.isFinite(started) ? Date.now() - started : undefined) },
+      targets: { failureHost: failure?.host, urls }
+    };
+  }
+
+  reportFacts(subject) {
+    const writable = (() => { try { fs.accessSync(subject.job ? this.dirOf(this.jobs.find(item => item.id === subject.job.id) || {}) : this.currentDirectory(), fs.constants.W_OK); return true; } catch { return false; } })();
+    const caps = this.capabilities();
+    return { app: this.version || process.env.HYPERNAB_VERSION || 'dev', windows: `${os.release()} (${os.version?.() || 'Windows'})`.replace(/\s+/g, ' '), node: process.versions.node, language: this.interfaceLanguage(),
+      tools: { ytDlp: caps.ytDlp, ffmpeg: caps.ffmpeg, ffprobe: fs.existsSync(path.join(this.toolsDirectory, 'ffprobe.exe')) },
+      settings: { maxConnections: this.settings.maxConnections, autoRetries: this.settings.autoRetries, speedLimited: this.settings.speedLimitKiB > 0 },
+      folderWritable: writable, proxyVariables: ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY'].some(name => process.env[name] || process.env[name.toLowerCase()]), extensionSeen: this.extensionSeen(), now: Date.now() };
+  }
+
+  // Instant: records and settings only (no network, no disk reads except one folder check).
+  report(ref) {
+    const subject = this.reportSubject(ref);
+    return buildReport({ subject, facts: this.reportFacts(subject) });
+  }
+
+  // The live connection test for the same item: bounded to 4 s in all, hosts in parallel (job-report.js).
+  async reportProbe(ref, options = {}) {
+    const subject = this.reportSubject(ref), targets = [], seen = new Set();
+    const add = (raw, headers = {}, host = null) => {
+      try {
+        const url = new URL(raw);
+        if (!/^https?:$/.test(url.protocol) || seen.has(url.hostname)) return;
+        seen.add(url.hostname); targets.push({ host: url.hostname, url: url.href, port: Number(url.port) || (url.protocol === 'https:' ? 443 : 80), https: url.protocol === 'https:', headers: { ...headers } });
+      } catch { /* unusable address: not tested */ }
+    };
+    const { failureHost, urls } = subject.targets;
+    const scheme = (() => { try { return new URL(urls[0]?.url).protocol; } catch { return 'https:'; } })();
+    if (failureHost && !urls.some(item => hostOnly(item.url) === failureHost)) add(`${scheme}//${failureHost}/`);
+    for (const item of urls) add(item.url, item.headers);
+    return runProbe(targets.slice(0, 3), options);
+  }
+
+  attemptList() { return this.attempts.list(); }
 
   cancel(id) {
     return this.singleAction('cancel', id);
@@ -1226,17 +1315,22 @@ export class DownloadQueue {
       }
       if (job.status === 'running') {
         job.status = 'completed'; job.completedAt = new Date().toISOString(); this.dropSession(job);
+        delete job.failure; if (job.recovery?.length > 6) job.recovery = job.recovery.slice(-6); // a finished download keeps only the short summary the list shows
         if (job.verification?.status !== 'failed') this.dropSetAsideParts(job); // verified: the untrusted earlier data can never be needed
         try { this.archiveCompleted([job]); }
         catch { job.notice = [job.notice, m('e.the-history-entry-could-not-be')].filter(Boolean).join(' '); }
       }
     }).catch(error => {
       if (job.status !== 'running') return;
+      this.recordFailure(job, error); // the real error, written now (the report reads it later; it is not guessed afterwards)
       // The user never sees "try again": a transient failure is retried by the program itself (twice at most, each time from a fresh
       // resolve). Only a problem that retrying cannot fix (DRM, private/removed video, full disk, unsupported) is shown as failed.
       const fatal = (error instanceof RemoteResponseError && !(error instanceof RateLimitedError)) || /DRM|desteklenm|geçersiz|bulunamad|Seçtiğin kalite|yetki|ENOSPC|EACCES|EPERM|private|unavailable|not available|Sign in|copyright|removed|404|değişti/i.test(`${error.code || ''} ${error.message}`);
       if (!fatal && !this.stopping && (job.autoRetries || 0) < this.settings.autoRetries) { job.autoRetries = (job.autoRetries || 0) + 1; recordRecovery(job, 'automatic-retry', { attempt: job.autoRetries }); job.status = 'queued'; job.error = null; job.speed = 0; return; }
-      job.status = 'failed'; job.error = String(error.message).replace(/https?:\/\/[^\s]+/g, m('e.link')); // saved text carries no address
+      // Resets before any byte (also at the size look-up, before the pieces start) are shown with the plain network-cut sentence, like the pieces are.
+      const plain = friendlyNetworkMessage(error); // a raw network error becomes a plain sentence; the raw code stays in the failure record
+      const shown = error?.hnSawData === false && !plain ? explainCut(error, false) : plain ? { message: plain } : error;
+      job.status = 'failed'; job.error = String(shown.message).replace(/https?:\/\/[^\s]+/g, m('e.link')); // saved text carries no address
     }).finally(() => {
       job.speed = 0;
       this.meter(job).stage(jobPhase(job));
@@ -1815,7 +1909,7 @@ export class DownloadQueue {
         if (code === 0 && stagedOutput && fs.existsSync(stagedOutput)) resolve();
         else {
           // Do not echo signed URLs, request headers or cookies into the UI.
-          reject(new Error(cleanMediaError(stderr || m('e.the-media-engine-could-not-produce', { code }))));
+          reject(tag(new Error(cleanMediaError(stderr || m('e.the-media-engine-could-not-produce', { code }))), { hnStep: 'download', hnStderr: stderr, hnExit: code }));
         }
       });
     });

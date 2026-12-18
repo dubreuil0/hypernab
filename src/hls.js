@@ -86,7 +86,7 @@ export async function readHls({ url, headers = {}, signal, request = requestRemo
       if (result.response.statusCode !== 200) {
         const { statusCode, headers: responseHeaders } = result.response;
         result.response.destroy();
-        if ([401, 403, 410].includes(statusCode)) throw new SourceExpiredError(m('e.http-code-the-hls-source-address', { code: statusCode }));
+        if ([401, 403, 410].includes(statusCode)) throw Object.assign(new SourceExpiredError(m('e.http-code-the-hls-source-address', { code: statusCode })), { status: statusCode });
         throw new RemoteResponseError(statusCode, responseHeaders, m('e.resource.hls-list'));
       }
       return await readHlsResponse(result.response, String(result.url || url), combined);

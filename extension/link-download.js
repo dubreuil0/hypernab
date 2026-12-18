@@ -20,6 +20,7 @@
       const referer = H.httpUrl(info.pageUrl)?.href;
       const submissionId = globalThis.crypto.randomUUID();
       const body = { url: url.href, referer, userAgent: globalThis.navigator?.userAgent, cookies, start: 'now', submissionId };
+      const context = H.captureContext?.({ version: api.runtime.getManifest?.().version, userAgent: globalThis.navigator?.userAgent, pageUrl: info.pageUrl, chosenUrl: url.href, chosenKind: 'HTTP' }); if (context) body.context = context; // what the extension saw, for the app's error report
       let result;
       try { result = await client.request('/api/files/take', { method: 'POST', body: JSON.stringify(body) }); }
       catch (error) {

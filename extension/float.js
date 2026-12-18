@@ -281,6 +281,15 @@
   // A complete file the page loaded (not part of the inspected stream): plain direct download, no quality choice involved.
   // The submission id makes a lost reply or a double click create one job only.
   // The same source in the same quality may already be in the app. Ask once; a failed check never blocks a download.
+  // What this extension saw for the capture being handed over (H.captureContext in core.js: host names, kinds, counts and times only).
+  // It travels with the download so the app's error report can show it; it never blocks or breaks the download.
+  async function contextFor(tab, chosenUrl, chosenKind) {
+    try {
+      const stored = await api.storage.session.get([`tab:${tab.id}`, `context:${tab.id}`, `nav:${tab.id}`]);
+      const found = candidates(tab, stored), frames = Object.values(stored[`context:${tab.id}`]?.frames || {});
+      return H.captureContext({ version: api.runtime.getManifest?.().version, userAgent: globalThis.navigator?.userAgent, pageUrl: tab.url, found: found.list, chosenUrl, chosenKind, frames, timings: timings.slice(-6), drm: found.drm });
+    } catch { return undefined; }
+  }
   async function duplicatesOf(client, payload) {
     try { return (await client.request('/api/duplicates', { method: 'POST', body: JSON.stringify({ url: payload.url, formatId: payload.formatId, ...(payload.audioTrack ? { audioTrack: payload.audioTrack } : {}) }) })).duplicates || []; }
     catch { return []; }
@@ -295,6 +304,7 @@
       let client = await connection(true);
       if (!allowDuplicate) { const found = await duplicatesOf(client, payload); if (found.length) return duplicateAnswer(found); }
       Object.assign(payload, await H.subtitlePayload(api, client, tab.id)); // the page's subtitles travel with the file; never required
+      const context = await contextFor(tab, payload.url, 'HTTP'); if (context) payload.context = context;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const result = await client.request('/api/jobs', { method: 'POST', body: JSON.stringify(payload) });
@@ -334,12 +344,12 @@
     const sound = typeof audioTrack === 'string' && held.info?.audioTracks?.some(track => track.id === audioTrack) ? audioTrack : null; // only a sound the app offered for this list
     if (!record) record = { payload: { ...held.input, quality: 'best', start: mode === 'queue' ? 'queue' : 'now', ...(held.hasOptions ? { formatId: optionId } : {}), ...(held.info?.silentStream && page.companionAudio ? { audioUrl: page.companionAudio } : {}), ...(sound ? { audioTrack: sound } : {}), submissionId: intentId || globalThis.crypto.randomUUID() }, held, optionId, tabUrl: tab.url };
     if (!recovered && !allowDuplicate) { const found = await duplicatesOf(client, record.payload); if (found.length) return duplicateAnswer(found); }
-    if (!recovered) Object.assign(record.payload, await H.subtitlePayload(api, client, tab.id)); // read once, kept with the stored payload
+    if (!recovered) { Object.assign(record.payload, await H.subtitlePayload(api, client, tab.id)); const context = await contextFor(tab, record.payload.url, held.input?.mediaKind || (held.hasOptions ? 'STREAM' : 'PAGE')); if (context) record.payload.context = context; } // read once, kept with the stored payload
     const store = () => { record.at = Date.now(); return api.storage.local.set({ [key]: record }); };
     const done = async () => { await api.storage.local.remove(key); return { ok: true, queued: record.payload.start === 'queue' }; };
     const renew = async () => {
       const fresh = await H.reselect(client, record.held.sourceInput || record.held.input, record.held.info, record.optionId, api, tab.cookieStoreId);
-      record.payload = { ...fresh.input, quality: 'best', start: record.payload.start, ...(fresh.chosen ? { formatId: fresh.chosen } : {}), ...(record.payload.audioUrl ? { audioUrl: record.payload.audioUrl } : {}), ...(record.payload.audioTrack ? { audioTrack: record.payload.audioTrack } : {}), submissionId: record.payload.submissionId, ...(await H.subtitlePayload(api, client, tab.id)) };
+      record.payload = { ...fresh.input, quality: 'best', start: record.payload.start, ...(fresh.chosen ? { formatId: fresh.chosen } : {}), ...(record.payload.audioUrl ? { audioUrl: record.payload.audioUrl } : {}), ...(record.payload.audioTrack ? { audioTrack: record.payload.audioTrack } : {}), submissionId: record.payload.submissionId, ...(record.payload.context ? { context: record.payload.context } : {}), ...(await H.subtitlePayload(api, client, tab.id)) };
       record.optionId = fresh.chosen;
       record.held = { ...record.held, ...fresh, instanceId: client.instanceId, optionIds: (fresh.info.options || []).map(option => option.id), hasOptions: Boolean(fresh.info.options?.length) };
       await api.storage.session.set({ [`float:${tab.id}`]: record.held });

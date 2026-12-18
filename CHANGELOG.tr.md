@@ -4,6 +4,11 @@
 
 Yayımlanan tüm sürümler, en yeni en üstte. Her sürüm kendi sürüm sayfasına bağlanır. “Eklenti” tarayıcı eklentisidir; ayrı sürümlenir ve Chrome Web Store ile Firefox Eklentileri üzerinden güncellenir.
 
+## [0.22.9](https://github.com/dubreuil0/hypernab/releases/tag/v0.22.9) · 2026-12-18 · eklenti 0.12.5
+- Başarısız bir indirmenin ya da kalite sorgusunun artık **Rapor** düğmesi var. O tek hatanın düz metin raporunu bilgisayarında hazırlar, önce sana gösterir; kopyalar ya da dosya olarak kaydedersin. Kendiliğinden hiçbir şey gönderilmez; adresler, klasörler ve kullanıcı adları rapora girmez.
+- Bağlantıyı sürekli kesen bir ağ beklenerek aşılıyor: parçalar artan beklemeyle en çok 8 kez yeniden denenir, bağlantı sayısı kendiliğinden geri artar. Ağ bir sunucuyu hiç veri gelmeden kesiyorsa artık "read ECONNRESET" yerine açık bir cümle görürsün; diğer ağ hataları da kendi dilinde düz bir cümleyle gösterilir.
+- Eklenti 0.12.5, video için gördüklerinin küçük bir özetini (tarayıcı, sayfa adı, bulduğu adaylar ve hangisini seçtiği) gönderir; rapor bunu da gösterir. İndirme hızı, işlemci ve bellek 0.22.8 ile aynı (ölçüldü). Yeni metinler henüz anadili konuşanlarca gözden geçirilmedi.
+
 ## [0.22.8](https://github.com/dubreuil0/hypernab/releases/tag/v0.22.8) · 2026-12-01 · eklenti 0.12.4
 - Daha düzenli ana pencere: her indirmenin satır başında duraklat/sürdür düğmesi var, listenin üstündeki düğmelerin yazısı var ve arama kutusu okunacak kadar geniş.
 - Sütunlar indirme ne durumda olursa olsun hizalı kalıyor; sütun genişlikleri yeniden sürüklenebiliyor ve hatırlanıyor.

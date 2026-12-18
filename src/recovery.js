@@ -2,6 +2,7 @@ import { m } from './messages.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { NetworkStallError } from './network.js';
 import { Deadline, anySignal } from './deadline.js';
+import { tag, inherit } from './failure.js';
 
 const transientStatuses = new Set([202, 408, 425, 429, 500, 502, 503, 504]);
 const networkCodes = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EAI_AGAIN', 'EPIPE', 'ERR_STREAM_PREMATURE_CLOSE', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT']);
@@ -17,6 +18,24 @@ export class RemoteResponseError extends Error {
   }
 }
 export class IncompleteResourceError extends Error {}
+
+// A host whose connections are reset again and again before a single byte arrives (during the handshake or at the first read) is
+// being cut by the network (a filter, a security program), not by a flaky line: say so plainly. The code stays ECONNRESET.
+const resetCodes = new Set(['ECONNRESET', 'UND_ERR_SOCKET', 'EPIPE']);
+export class ConnectionCutError extends Error {
+  constructor(cause) { super(m('e.connection-cut-by-network')); this.code = cause?.code || 'ECONNRESET'; this.cause = cause; inherit(this, cause); }
+}
+export const isReset = error => resetCodes.has(error?.code);
+// `sawData` also travels with the error (hnSawData) so the failure record can say whether any byte of the piece ever arrived.
+export const explainCut = (error, sawData) => {
+  const explained = !sawData && isReset(error) ? new ConnectionCutError(error) : error;
+  return tag(explained, { hnSawData: Boolean(sawData) });
+};
+
+const retryCode = error => {
+  const code = typeof error?.code === 'string' ? error.code : error?.constructor?.name === 'NetworkStallError' ? 'NETWORK_STALL' : error?.name === 'TimeoutError' ? 'TIMEOUT' : null;
+  return code ? { code } : {};
+};
 
 export function isTransient(error) {
   return error instanceof RemoteResponseError ? error.retryable
@@ -41,7 +60,7 @@ export async function recoverRead(operation, { signal, retries = 2, maxElapsedMs
         const milliseconds = Math.max(backoff, error.retryAfter ?? 0);
         // Never shorten a long Retry-After and hammer the server. Leave the error to the caller instead.
         if (milliseconds >= limit.left()) throw error;
-        onRetry({ attempt: attempt + 1, delayMs: milliseconds, status: error.status || 0, reason: error instanceof IncompleteResourceError ? 'incomplete' : error.status ? 'http' : 'network' });
+        onRetry({ attempt: attempt + 1, delayMs: milliseconds, status: error.status || 0, ...retryCode(error), reason: error instanceof IncompleteResourceError ? 'incomplete' : error.status ? 'http' : 'network' });
         await sleep(milliseconds, null, { signal: combined });
       }
     }
@@ -54,6 +73,7 @@ export function recordRecovery(job, event, detail = {}) {
   if (!events.has(event)) return;
   const entry = { event, at: Date.now() };
   if (reasons.has(detail.reason)) entry.reason = detail.reason;
+  if (typeof detail.code === 'string' && /^[A-Z0-9_]{3,40}$/.test(detail.code)) entry.code = detail.code; // an error code such as ECONNRESET, nothing else
   for (const key of ['attempt', 'delayMs', 'status', 'connections', 'elapsedMs']) {
     if (Number.isFinite(detail[key]) && detail[key] >= 0) entry[key] = Math.min(1e9, Math.round(detail[key]));
   }

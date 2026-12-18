@@ -282,3 +282,26 @@ test('ETag olmayan sunucuda 200 yanıtı bugünkü gibi RangeUnsupportedError', 
   assert.equal(result.payloadBytes, data.length); assert.ok(result.verificationBytes > 0, 'çapa kullanıldı'); assert.ok(lanes.includes(true), 'çapa isteği öncelik hattından gitti');
   assert.deepEqual(fs.readFileSync(destination), data);
 });
+test('plain download: repeated connection resets are waited out (8 retries), then the download completes with every byte right', async t => {
+  const destination = fixture(t), inner = source(data); let resets = 0;
+  const request = async (...args) => { if (resets < 6) { resets++; throw Object.assign(new Error('reset'), { code: 'ECONNRESET' }); } return inner(...args); };
+  const result = await downloadParallel({ url: 'https://example.com/a', destination, sourceKey: 'key', blockSize: 25000, connections: 1, request, retryDelay: 1, minSplitBytes: 1e9, sourceProbe: { total: data.length, validator: { type: 'etag', value: '"stable-file"' } } });
+  assert.equal(resets, 6); assert.deepEqual(fs.readFileSync(destination), data); assert.ok(result.total === data.length);
+});
+
+test('plain download: resets that never stop end the download as failed after 9 requests of the part', async t => {
+  const destination = fixture(t); let count = 0;
+  const request = async () => { count++; throw Object.assign(new Error('reset'), { code: 'ECONNRESET' }); };
+  await assert.rejects(downloadParallel({ url: 'https://example.com/a', destination, sourceKey: 'key', blockSize: 25000, connections: 1, request, retryDelay: 1, minSplitBytes: 1e9, sourceProbe: { total: data.length, validator: { type: 'etag', value: '"x"' } } }), error => error.code === 'ECONNRESET');
+  assert.equal(count, 9);
+});
+test('plain download: resets before any byte end with the plain network message; the same texts exist in every language', async t => {
+  const { m } = await import('../src/messages.js');
+  const destination = fixture(t);
+  await assert.rejects(downloadParallel({ url: 'https://example.com/a', destination, sourceKey: 'key', blockSize: 25000, connections: 1, retryDelay: 1, minSplitBytes: 1e9, request: async () => { throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }); },
+    sourceProbe: { total: data.length, validator: { type: 'etag', value: '"x"' } } }), error => error.code === 'ECONNRESET' && error.message === m('e.connection-cut-by-network'));
+  for (const code of ['en', 'tr', 'es', 'de', 'fr', 'ru', 'pt', 'ar']) {
+    const text = fs.readFileSync(new URL(code === 'en' || code === 'tr' ? '../public/strings.js' : `../public/lang/${code}.js`, import.meta.url), 'utf8');
+    assert.ok(text.includes('e.connection-cut-by-network'), code);
+  }
+});

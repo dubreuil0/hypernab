@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 const { openJobLocation, playJob } = require('./job-location.cjs');
+const { saveReport } = require('./report-save.cjs');
 const { TrayPanel } = require('./tray-panel.cjs');
 const { EngineSupervisor, eventFileLog } = require('./engine-supervisor.cjs');
 const { Updater, checkAtStart } = require('./updater.cjs');
@@ -228,6 +229,8 @@ else {
         const result = await dialog.showOpenDialog(window, { title: t('desk.pickFolder'), defaultPath: await currentDownloads(), properties: ['openDirectory', 'createDirectory'] });
         return result.canceled ? null : result.filePaths[0] || null;
       }
+      // The error report: the window gives the text, the user picks where it goes in the system's save dialog (report-save.cjs).
+      if (command === 'save-report') return saveReport(value, { dialog, window, documents: app.getPath('documents') });
       if (command === 'native') {
         const { installNative } = await import(require('node:url').pathToFileURL(path.join(root, 'scripts/setup/install-native.js')).href);
         return installNative({ rootDirectory: root, nodePath: node, dataDirectory: data, downloadDirectory: downloads, desktopExecutable: app.isPackaged ? process.execPath : undefined });

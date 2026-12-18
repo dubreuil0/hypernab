@@ -30,7 +30,7 @@ test('downloads introduce themselves as Hypernab with its version, and yt-dlp ke
 
 test('the extension keeps no address of a visited page in its key names, and the app\'s saved error text carries no address', () => {
   assert.equal(/float-outbox:\$\{[^}]*tab\.url/.test(read('extension/float.js')), false);
-  assert.match(read('src/downloads.js'), /job\.error = String\(error\.message\)\.replace\(\/https\?:/);
+  assert.match(read('src/downloads.js'), /job\.error = String\(shown\.message\)\.replace\(\/https\?:/);
 });
 
 test('the installer\'s staging folder is emptied before it is filled (no file of an older version ships)', () => {

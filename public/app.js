@@ -3,6 +3,7 @@ import { progressView, durationText } from './progress-view.js';
 import { setupAdvanced } from './advanced.js';
 import { setupHistory, canPlayFile } from './history-view.js';
 import { setupQueueLimit } from './queue-limit.js';
+import { setupReport, reportable } from './report.js';
 import { COLUMNS, effectiveLayout, searchJobs, sortJobs, normalizeLayout, sameLayout, gridTemplate, minimumWidth, visibleColumns, sortLabels, clampWidth, columnWidth, columnMin, setStatusMin } from './list-tools.js';
 
 const T = (key, vars) => globalThis.HypernabText.t(key, vars), TN = (key, count, vars) => globalThis.HypernabText.tn(key, count, vars), LOCALE = () => globalThis.HypernabText.language();
@@ -23,17 +24,20 @@ const fmt = value => {
   return `${(value / 1024 ** i).toLocaleString(LOCALE(), { maximumFractionDigits: i ? 1 : 0 })} ${['B', 'KB', 'MB', 'GB'][i]}`;
 };
 setupHistory({ api, el, icon, fmt });
+const report = setupReport({ api, T, el, icon }); // the one error-report window, opened by a "Report" button wherever an error is shown
 // Status lines are small notifications at the bottom of the window: they clear themselves (an error stays longer).
 const toastTimers = new Map();
-function toast(id, text, error) {
-  const node = $(id); node.textContent = text; node.className = error ? 'error' : '';
+function toast(id, text, error, action = null) {
+  const node = $(id); node.textContent = text; node.className = error ? 'error' : ''; if (action && text) node.append(action);
   clearTimeout(toastTimers.get(id)); if (text) toastTimers.set(id, setTimeout(() => { node.textContent = ''; node.className = ''; }, error ? 15000 : 8000));
 }
-function message(text, error = false) { toast('message', text, error); }
+function message(text, error = false, action = null) { toast('message', text, error, action); }
+// An error that came with the id of its failed attempt gets the Report button in the same notice.
+const reportAction = error => (error?.attemptId ? report.button({ attemptId: error.attemptId }) : null);
 async function api(route, options = {}) {
   const response = await fetch(route, { ...options, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...options.headers } });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || T('app.err.request'));
+  if (!response.ok) throw Object.assign(new Error(data.error || T('app.err.request')), data.attemptId ? { attemptId: data.attemptId } : {});
   return data;
 }
 function el(tag, className, text) {
@@ -273,6 +277,7 @@ function buildRow(job) {
       if (job.media) transferFacts.push(T(job.media.height ? (job.media.audio ? 'app.media.v.pa' : 'app.media.v.p') : (job.media.audio ? 'app.media.v.ma' : 'app.media.v.m'), { height: job.media.height }));
       details.append(el('div', 'job-file', transferFacts.join(' · ')));
     }
+    if (reportable(job)) { const slot = el('div', 'report-slot'); slot.dataset.reportSlot = job.id; slot.append(report.button({ jobId: job.id })); details.append(slot); } // fixed place above the log lines: the same button for every failed or retrying row
     if (job.recovery?.length && expandedJobs.has(job.id)) {
       const eventNames = { resolve: T('app.ev.resolve'), 'source-refresh': T('app.ev.refresh'), 'probe-retry': T('app.ev.probe'), 'fast-selected': T('app.ev.fast'), 'hls-selected': T('app.ev.hls'), 'hls-retry': T('app.ev.hlsRetry'), 'native-selected': T('app.ev.native'), 'automatic-retry': T('app.ev.auto'), 'transfer-observed': T('app.ev.observed'), 'connection-limit': T('app.ev.limit') };
       const reasonNames = { network: T('app.why.network'), http: T('app.why.http'), incomplete: T('app.why.incomplete'), range: T('app.why.range'), 'source-refused': T('app.why.refused'), protocol: T('app.why.protocol') };
@@ -752,9 +757,9 @@ async function submitBulk(mode) {
   try {
     const result = await api('/api/links/add', { method: 'POST', body: JSON.stringify({ urls, start: mode }), signal: AbortSignal.timeout(300000) });
     const parts = [result.added ? TN('app.bulk.added', result.added) : T('app.bulk.nothingAdded'), result.skipped ? T('app.playlist.skippedPart', { n: result.skipped }) : '', result.failed ? T('app.playlist.failedPart', { n: result.failed }) : '', result.full ? T('app.playlist.fullPart') : ''];
-    message(`${parts.join('')}${result.added && mode === 'queue' ? T('app.playlist.afterAdd') : '.'}${result.errors?.[0] ? ` ${result.errors[0]}` : ''}`, result.full || (!result.added && result.failed > 0));
+    message(`${parts.join('')}${result.added && mode === 'queue' ? T('app.playlist.afterAdd') : '.'}${result.errors?.[0] ? ` ${result.errors[0]}` : ''}`, result.full || (!result.added && result.failed > 0), result.failed && result.attemptId ? report.button({ attemptId: result.attemptId }) : null);
     await refresh();
-  } catch (error) { message(error.message, true); }
+  } catch (error) { message(error.message, true, reportAction(error)); }
 }
 // Links the desktop app found in the clipboard (only when the user turned that on): a quiet strip; "Add" opens the same dialog, filled in.
 let clipLinks = [];
@@ -820,7 +825,7 @@ $('download-form').addEventListener('submit', async event => {
   } catch (error) {
     // A series / playlist address: offer its videos instead of an error.
     if (/oynatma listesi/.test(error.message) && $('engine').value !== 'direct') { try { await showPlaylist(); } catch (inner) { message(inner.message, true); } }
-    else message(error.message, true);
+    else message(error.message, true, reportAction(error));
   } finally { $('add-button').disabled = false; }
 });
 // A link dragged from the browser onto the window fills the address and starts the look-up (nothing downloads until the user chooses).
@@ -888,7 +893,7 @@ async function submitPending(mode, confirmedDuplicate = false) {
     // New rows go to the bottom of the list: bring the new one into view and mark it for a moment.
     const row = $('jobs').querySelector(`[data-job-id="${added.id}"]`);
     if (row) { row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); row.classList.add('job-new'); setTimeout(() => row.classList.remove('job-new'), 2500); }
-  } catch (error) { message(error.message, true); } finally { $('confirm-download').disabled = $('queue-download').disabled = false; }
+  } catch (error) { message(error.message, true, reportAction(error)); } finally { $('confirm-download').disabled = $('queue-download').disabled = false; }
 }
 $('confirm-download').addEventListener('click', () => submitPending('now'));
 $('queue-download').addEventListener('click', () => submitPending('queue'));
@@ -936,6 +941,7 @@ function clearPreview() {
 $('close-preview').addEventListener('click', clearPreview);
 $('url').addEventListener('input', clearPreview);
 $('engine').addEventListener('change', clearPreview);
+$('open-attempts').addEventListener('click', () => void report.openAttempts());
 $('copy-token').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(token); $('copy-token').replaceChildren(icon('check'), el('span', '', T('app.key.copied'))); }
   catch { message(T('app.clipboard.denied'), true); }

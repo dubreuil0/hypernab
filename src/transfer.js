@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { requestRemote } from './network.js';
 import { createHash } from 'node:crypto';
 import { AdaptiveWindow } from './connection-budget.js';
-import { RemoteResponseError } from './recovery.js';
+import { RemoteResponseError, isTransient, explainCut } from './recovery.js';
 
 export class RangeUnsupportedError extends Error {}
 
@@ -25,7 +25,7 @@ export class RateLimitedError extends RemoteResponseError {
 }
 
 function checkStatus(response) {
-  if ([401, 403, 410].includes(response.statusCode)) throw new SourceExpiredError(m('e.http-code-the-source-address-access', { code: response.statusCode }));
+  if ([401, 403, 410].includes(response.statusCode)) throw Object.assign(new SourceExpiredError(m('e.http-code-the-source-address-access', { code: response.statusCode })), { status: response.statusCode });
   if ([429, 503].includes(response.statusCode)) {
     const value = response.headers['retry-after'];
     const ms = /^\d+(?:\.\d+)?$/.test(value || '') ? Number(value) * 1000 : Date.parse(value) - Date.now();
@@ -329,6 +329,7 @@ export async function downloadParallel({ workDirectory = null, url, headers = {}
     onThrottle(host, wait); onLimit({ connections: window.maximum, previous: before, waitMs: wait, status: error.status });
   }
   async function worker(part) {
+    let sawData = false; // any byte of this part, on any attempt (see explainCut)
     for (let attempt = 0; ; attempt++) {
       combined.throwIfAborted(); let response, counted = false, effectiveUrl = url;
       const attemptStart = performance.now();
@@ -358,7 +359,7 @@ export async function downloadParallel({ workDirectory = null, url, headers = {}
           combined.throwIfAborted();
           await throttle(chunk.length, combined);
           if (wire + chunk.length > requestEnd - requestStart + 1) throw new IntegrityError(m('e.the-server-sent-too-much-part'));
-          networkBytes += chunk.length;
+          networkBytes += chunk.length; sawData = true;
           const position = requestStart + wire, prefixLength = Math.max(0, Math.min(chunk.length, part.start - position));
           if (prefixLength) prefixes.push(chunk.subarray(0, prefixLength));
           if (foreign && !foreignChecked && position + chunk.length >= part.start) { foreignChecked = true; await verifyForeign(part, Buffer.concat(prefixes), combined); }
@@ -391,9 +392,12 @@ export async function downloadParallel({ workDirectory = null, url, headers = {}
           part.state = 'pending'; return;
         }
         window.failure();
-        if (combined.aborted || error instanceof RangeUnsupportedError || error instanceof SourceChangedError || error instanceof SourceExpiredError || error instanceof IntegrityError || attempt >= 2) throw error;
+        if (combined.aborted || error instanceof RangeUnsupportedError || error instanceof SourceChangedError || error instanceof SourceExpiredError || error instanceof IntegrityError) throw error;
+        // A reset or timeout is waited out (8 retries, the wait growing to 4 s, the connection count already halved by `failure`);
+        // every other kind of failure keeps the short limit of 2 retries.
+        if (attempt >= (isTransient(error) ? 8 : 2)) throw explainCut(error, sawData);
         if (error instanceof RemoteResponseError && (!error.retryable || error.retryAfter > 30000)) throw error;
-        const wait = Math.max(retryDelay * (attempt + 1), error instanceof RemoteResponseError ? error.retryAfter ?? 0 : 0);
+        const wait = Math.max(attempt < 2 ? retryDelay * (attempt + 1) : Math.min(4000, retryDelay * 2 ** attempt), error instanceof RemoteResponseError ? error.retryAfter ?? 0 : 0);
         if (error instanceof RateLimitedError) onThrottle(new URL(effectiveUrl).hostname, wait);
         await delay(wait, null, { signal: combined });
       } finally { if (counted) { throughput(); networkActive--; progress(true); } response?.destroy(); }

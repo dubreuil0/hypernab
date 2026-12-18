@@ -5,6 +5,7 @@ import { spawnManaged } from './process.js';
 import { parseRemoteUrl, resolveRemote, safeTitle } from './security.js';
 import { buildQualityOptions, isFormatId } from './quality.js';
 import { enrichPlaylistFormats } from './playlist-probe.js';
+import { tag } from './failure.js';
 
 export function mediaHeaders(input = {}) {
   const result = {};
@@ -108,7 +109,7 @@ export async function extractMediaInfo({ url, quality = 'best', formatId = null,
     child.on('close', code => {
       if (oversized) return reject(new Error(m('e.the-media-information-limit-was-exceeded')));
       if (signal?.aborted) return reject(signal.reason);
-      if (code !== 0) return reject(new Error(cleanMediaError(errors)));
+      if (code !== 0) return reject(tag(new Error(cleanMediaError(errors)), { hnStep: 'resolve', hnStderr: errors, hnExit: code })); // the failure record keeps the program's last lines (scrubbed there)
       try { resolve(JSON.parse(output)); }
       catch (error) { reject(new Error(error instanceof SyntaxError ? m('e.no-valid-information-was-received-from') : error.message)); }
     });
@@ -161,7 +162,7 @@ export async function mergeMediaFiles(files, output, toolsDirectory, signal) {
     child.on('error', reject);
     child.on('close', code => {
       if (signal?.aborted) return reject(signal.reason);
-      if (code === 0) resolve(); else reject(new Error(cleanMediaError(errors || m('e.sound-and-picture-could-not-be'))));
+      if (code === 0) resolve(); else reject(tag(new Error(cleanMediaError(errors || m('e.sound-and-picture-could-not-be'))), { hnStep: 'merge', hnStderr: errors, hnExit: code }));
     });
   });
 }

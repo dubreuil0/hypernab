@@ -428,3 +428,29 @@ test('teşhis raporu: yalnızca eklentinin kendi sayfalarına, adresleri şekle 
   assert.ok(answer.data.steps.length >= 1 && answer.data.steps.every(step => typeof step.ms === 'number'), 'her inceleme adımının süresi yazılır');
   assert.match(answer.data.lookup.alert || '', /2160p oynatıyor/, 'oynatıcı yakalanandan yüksek kalitede çalıyorsa panel bunu söyler');
 });
+
+// ---- extension 0.12.5: the capture summary that travels with a download (shown in the app's error report) ----
+test('the hand-over carries a small, redacted summary of what the extension saw: version, browser, page host, candidates, the chosen one, look-up times', async () => {
+  const app = setup({ inspect: () => info, frames: { 0: { playerBlob: true } } });
+  assert.equal((await app.send({ type: 'hypernab:float', action: 'inspect', cookies: true })).ok, true);
+  assert.equal((await app.send({ type: 'hypernab:float', action: 'start', optionId: 'a' })).ok, true);
+  const body = app.requests.find(request => request.route === '/api/jobs').body, context = body.context;
+  assert.equal(context.v, 1); assert.equal(context.ext, '9.9.9'); assert.equal(context.page, 'example.org');
+  assert.ok(context.candidates.length >= 1 && context.candidates.every(item => !('url' in item))); assert.ok(context.chosen.host); assert.ok(Array.isArray(context.lookups));
+  const json = JSON.stringify(context);
+  for (const secret of ['SECRET-PAGE', 'token=', 'watch?v=1', 'sid', 'secret', 'cookie']) assert.ok(!json.toLowerCase().includes(secret.toLowerCase()), `${secret} in the summary`);
+  assert.ok(Buffer.byteLength(json) < 2000, `${Buffer.byteLength(json)} bytes`);
+  assert.equal(body.url.startsWith('http'), true, 'the download itself is unchanged');
+});
+
+test('captureContext: hostile input is reduced to hosts, kinds and numbers; addresses inside error text are removed; lists are capped', () => {
+  const sandbox = vm.createContext({ URL, JSON, Promise, Date, Math, AbortSignal, crypto: { randomUUID: () => 'x' }, browser: { runtime: { onMessage: { addListener() {} } } } }); sandbox.globalThis = sandbox;
+  vm.runInContext(read('core.js'), sandbox);
+  const found = Array.from({ length: 30 }, (_, i) => ({ kind: i % 2 ? 'HLS' : 'mp4', url: `https://cdn${i}.example.org/a/b/c?token=SECRETQUERY`, entry: { mime: 'video/mp4', size: 1000 + i, detectedAt: 1000 } }));
+  const context = vm.runInContext('Hypernab', sandbox).captureContext({ version: '0.12.5', userAgent: 'Mozilla/5.0 Chrome/143.0.0.0 Safari/537.36', pageUrl: 'https://page.example.org/watch?v=SECRETQUERY', found, chosenUrl: found[2].url, chosenKind: 'HLS', frames: [{ mediaUrl: found[2].url, height: 720 }], timings: Array.from({ length: 20 }, () => ({ kind: 'HLS', url: 'https://cdn2.example.org/a/b/c', ms: 90, ok: false, error: 'failed https://cdn2.example.org/x?token=SECRETQUERY ' + 'e'.repeat(500) })), errors: Array.from({ length: 9 }, () => 'bad https://x.example.org/y?k=SECRETQUERY'), now: 5000 });
+  const json = JSON.stringify(context);
+  assert.ok(!json.includes('SECRETQUERY') && !json.includes('Mozilla') && !json.includes('/a/b/c'));
+  assert.equal(context.browser, 'Chrome-family 143'); assert.equal(context.page, 'page.example.org'); assert.equal(context.candidates.length, 8); assert.equal(context.lookups.length, 6); assert.equal(context.errors.length, 4);
+  assert.deepEqual({ kind: context.chosen.kind, host: context.chosen.host, index: context.chosen.index, seenMs: context.chosen.seenMs, why: context.chosen.why }, { kind: 'MP4', host: 'cdn2.example.org', index: 2, seenMs: 4000, why: 'playing' });
+  assert.ok(context.lookups.every(item => item.error.length <= 100 && item.error.includes('<address>')));
+});

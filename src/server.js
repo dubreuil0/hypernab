@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { DownloadQueue } from './downloads.js';
 import { Automation } from './automation.js';
 import { validToken } from './security.js';
+import { friendlyNetworkMessage } from './friendly-error.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
@@ -22,6 +23,7 @@ const tokenFile = path.join(dataDir, 'pairing-token');
 if (!fs.existsSync(tokenFile)) fs.writeFileSync(tokenFile, randomBytes(32).toString('hex'), { mode: 0o600 });
 const token = fs.readFileSync(tokenFile, 'utf8').trim();
 const queue = new DownloadQueue({ directory: process.env.HYPERNAB_DOWNLOAD_DIR || path.join(root, 'downloads'), stateFile: path.join(dataDir, 'queue.json'), toolsDirectory: path.join(root, 'tools'), locale: process.env.HYPERNAB_LOCALE });
+queue.version = version; queue.extensionSeen = () => Date.now() - extensionSeenAt < 180000; // the failure report mentions both
 const automation = new Automation(queue, path.join(dataDir, 'automation.json'));
 setImmediate(() => queue.pump()); // downloads the app paused while closing or updating were put back to waiting by the queue; this lets them run
 const automationTimer = setInterval(() => { if (!queue.stopping) void automation.tick(); }, 1000);
@@ -60,6 +62,7 @@ const assets = new Map([
   ['/speed-limit.js', ['speed-limit.js', 'text/javascript; charset=utf-8']],
   ['/queue-limit.js', ['queue-limit.js', 'text/javascript; charset=utf-8']],
   ['/list-tools.js', ['list-tools.js', 'text/javascript; charset=utf-8']],
+  ['/report.js', ['report.js', 'text/javascript; charset=utf-8']],
   ['/compact.css', ['compact.css', 'text/css; charset=utf-8']],
   ['/appearance.js', ['appearance.js', 'text/javascript; charset=utf-8']],
   ['/app.css', ['app.css', 'text/css; charset=utf-8']],
@@ -94,6 +97,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, origin);
+  let activity = null; // the route being served, kept for the "last attempts" record when it fails
   try {
     if (req.method === 'GET' && assets.has(url.pathname)) {
       const [file, type] = assets.get(url.pathname);
@@ -113,7 +117,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (!validToken(req.headers.authorization?.replace(/^Bearer /, ''), token)) return json(res, 401, { error: m('e.the-pairing-key-is-invalid') });
     // The extension is known by its browser origin, or by the header its native host sends. Only cosmetic: the app window shows a green mark.
-    if (extension || req.headers['x-hypernab-client'] === 'extension') extensionSeenAt = Date.now();
+    const fromExtension = extension || req.headers['x-hypernab-client'] === 'extension';
+    if (fromExtension) extensionSeenAt = Date.now();
     if (req.method === 'GET' && url.pathname === '/api/extension') return extension ? json(res, 403, { error: m('e.local-interface-only') }) : json(res, 200, { connected: Date.now() - extensionSeenAt < 180000, seenAt: extensionSeenAt || null });
     if (req.method === 'GET' && url.pathname === '/api/status') return json(res, 200, { version, extensionProtocol: 1, instanceId, processId: process.pid, ...queue.capabilities() });
     if (req.method === 'POST' && url.pathname === '/api/app/shutdown') {
@@ -148,8 +153,17 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && submission) return json(res, 200, queue.submissionStatus(submission[1]));
     const abandon = /^\/api\/submissions\/([a-f0-9-]+)\/abandon$/i.exec(url.pathname);
     if (req.method === 'POST' && abandon) return json(res, 200, queue.abandonSubmission(abandon[1]));
+    // The error report of one download or one failed attempt (job-report.js). Only the app window may ask: it holds the user's own records.
+    if (req.method === 'GET' && url.pathname === '/api/attempts') return extension ? json(res, 403, { error: m('e.local-interface-only') }) : json(res, 200, queue.attemptList());
+    if (req.method === 'POST' && ['/api/report', '/api/report/probe'].includes(url.pathname)) {
+      if (extension) return json(res, 403, { error: m('e.local-interface-only') });
+      const input = await body(req, 1024);
+      const ref = { jobId: typeof input.jobId === 'string' ? input.jobId : undefined, attemptId: typeof input.attemptId === 'string' ? input.attemptId : undefined };
+      return json(res, 200, url.pathname === '/api/report' ? queue.report(ref) : await queue.reportProbe(ref));
+    }
     if (req.method === 'POST' && ['/api/inspect', '/api/sniff'].includes(url.pathname)) {
       const input = await body(req, 131072); // session cookies (up to 32 KB of values) travel with the inspection only
+      activity = { kind: url.pathname === '/api/sniff' ? 'sniff' : 'inspect', input };
       if (inspections >= 2) return json(res, 429, { error: m('e.two-inspections-are-already-running-wait') });
       inspections++;
       try { return json(res, 200, await (url.pathname === '/api/sniff' ? queue.sniff(input) : queue.inspect(input))); }
@@ -162,12 +176,12 @@ const server = http.createServer(async (req, res) => {
       inspections++;
       try { return json(res, 200, await queue.playlist(input)); } finally { inspections--; }
     }
-    if (req.method === 'POST' && url.pathname === '/api/links/add') return json(res, 200, await queue.addLinks(await body(req, 262144)));
+    if (req.method === 'POST' && url.pathname === '/api/links/add') { activity = { kind: 'links', input: {} }; return json(res, 200, await queue.addLinks(await body(req, 262144))); }
     if (req.method === 'POST' && url.pathname === '/api/playlist/add') return json(res, 200, queue.addPlaylist(await body(req, 786432)));
     if (req.method === 'POST' && url.pathname === '/api/subtitles') return json(res, 200, queue.receiveSubtitle(await body(req)));
     if (req.method === 'POST' && url.pathname === '/api/duplicates') return json(res, 200, { duplicates: queue.findDuplicates(await body(req)) });
-    if (req.method === 'POST' && url.pathname === '/api/jobs') { const id = queue.add(await body(req)); return json(res, 201, { id }); }
-    if (req.method === 'POST' && url.pathname === '/api/files/take') return json(res, 200, await queue.takeFile(await body(req, 131072))); // cookies of the one file travel with it
+    if (req.method === 'POST' && url.pathname === '/api/jobs') { const input = await body(req); activity = { kind: 'handoff', input }; const id = queue.add(input, { client: fromExtension ? 'extension' : 'window' }); return json(res, 201, { id }); }
+    if (req.method === 'POST' && url.pathname === '/api/files/take') { const input = await body(req, 131072); activity = { kind: 'handoff', input }; return json(res, 200, await queue.takeFile(input, { client: fromExtension ? 'extension' : 'window' })); } // cookies of the one file travel with it
     // The extension may read only the two language preferences and the look (theme, accent), never the other settings.
     if (req.method === 'GET' && url.pathname === '/api/prefs') return json(res, 200, { interfaceLanguage: queue.interfaceLanguage(), subtitleLanguage: queue.settings.subtitleLanguage, audioLanguage: queue.settings.audioLanguage, theme: queue.settings.theme, accent: queue.settings.accent });
     if (req.method === 'GET' && url.pathname === '/api/settings') return json(res, 200, { ...queue.settings, defaults: queue.settingDefaults(), interfaceLanguageResolved: queue.interfaceLanguage(), queue: queue.queueInfo() });
@@ -189,7 +203,9 @@ const server = http.createServer(async (req, res) => {
     }
     return json(res, 404, { error: m('e.not-found') });
   } catch (error) {
-    return json(res, 400, { error: String(error?.message ?? error).replace(/https?:\/\/[^\s]+/g, m('e.link')), ...(['SELECTION_EXPIRED', 'duplicate', 'NOT_A_FILE', 'ACCESS_DENIED', 'HTTP_ERROR'].includes(error.code) ? { code: error.code } : {}), ...(error.code === 'duplicate' ? { duplicates: error.duplicates } : {}) });
+    // A failure that never became a download is remembered (the last few, in memory) so the window can offer its report.
+    const attemptId = activity && error?.code !== 'duplicate' ? queue.noteAttempt(activity.kind, error, activity.input, { client: req.headers['x-hypernab-client'] === 'extension' || extension ? 'extension' : 'window' }) : null;
+    return json(res, 400, { error: String(friendlyNetworkMessage(error) ?? error?.message ?? error).replace(/https?:\/\/[^\s]+/g, m('e.link')), ...(attemptId ? { attemptId } : {}), ...(['SELECTION_EXPIRED', 'duplicate', 'NOT_A_FILE', 'ACCESS_DENIED', 'HTTP_ERROR'].includes(error.code) ? { code: error.code } : {}), ...(error.code === 'duplicate' ? { duplicates: error.duplicates } : {}) });
   }
 });
 let inspections = 0;
